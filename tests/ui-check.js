@@ -7,7 +7,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
 
 (async () => {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  const p = await b.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
   const errs = [];
   p.on('pageerror', (e) => errs.push(e.message));
   const U = 'http://localhost:8080/';
@@ -294,6 +294,34 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('R3-T13: N gut lesbar (≥ 13 px, fett)', nb.fs >= 13 && +nb.fw >= 700, JSON.stringify(nb));
   const nHero = await p.textContent('.card-hero .n-badge');
   check('R3-T13: N entspricht der Bewertungszahl', (await p.textContent('.card-hero .star-summary')).includes(nHero.replace('N = ', '') + ' Bewertungen'));
+  // T05: Export
+  await go('#/start?abteilung=Meldewesen&zeitraum=2026-W43');
+  const expCards = await p.$$eval('.card-hero, .kpi, .card-trend, .insight', (c) => c.filter((x) => x.querySelector('.export-btn')).length);
+  check('R3-T05: Jede Grafik/Kennzahl der Übersicht exportierbar', expCards === 7, String(expCards));
+  await p.focus('.card-trend .export-btn'); await p.keyboard.press('Enter'); await wait(80);
+  check('R3-T05: Exportmenü per Tastatur, Fokus auf „Als PNG“', await p.evaluate(() => document.activeElement.dataset.format === 'png'));
+  const fs = require('fs');
+  const dlPng = await Promise.all([p.waitForEvent('download'), p.keyboard.press('Enter')]).then(([d]) => d);
+  const pngPath = `${SP}/export-test.png`; await dlPng.saveAs(pngPath);
+  const png = fs.readFileSync(pngPath);
+  const ex1 = await p.evaluate(() => ui.lastExport);
+  check('R3-T05: Grafik als PNG', dlPng.suggestedFilename().endsWith('.png') && png.slice(1, 4).toString() === 'PNG' && ex1.width > 600, dlPng.suggestedFilename());
+  check('R3-T05: PNG enthält Filter, Exportdatum und N', ['Zeitraum: Woche: KW 43 / 2026', 'Dienststelle: Bürgeramt', 'Abteilung (simuliert): Meldewesen', 'Service: Alle Services', 'N: ', 'Exportiert am: '].every((t) => ex1.metaText.includes(t)), ex1.metaText);
+  await p.click('.card-hero .export-btn');
+  const [dlPdf] = await Promise.all([p.waitForEvent('download'), p.click('.card-hero .export-pop [data-format="pdf"]')]);
+  const pdfPath = `${SP}/export-test.pdf`; await dlPdf.saveAs(pdfPath);
+  check('R3-T05: Grafik als PDF', fs.readFileSync(pdfPath).slice(0, 5).toString() === '%PDF-' && dlPdf.suggestedFilename().endsWith('.pdf'));
+  const ex2 = await p.evaluate(() => ui.lastExport);
+  check('R3-T05: N im Export = N der Grafik', ex2.metaText.includes(`N: ${(await p.textContent('.card-hero .n-badge')).replace('N = ', '')}`), ex2.metaText);
+  const [dlPage] = await Promise.all([p.waitForEvent('download'), p.click('[data-action="export-page"]')]);
+  await dlPage.saveAs(`${SP}/export-uebersicht.pdf`);
+  const ex3 = await p.evaluate(() => ui.lastExport);
+  check('R3-T05: Gefilterte Übersicht als PDF', dlPage.suggestedFilename().startsWith('uebersicht_') && ex3.metaText.includes('Abteilung (simuliert): Meldewesen') && ex3.width >= 2000, `${dlPage.suggestedFilename()} ${ex3.width}`);
+  check('R3-T05: Exportfläche wieder entfernt', (await p.$$('.export-stage')).length === 0);
+  await go('#/bewertungen?sterne=5');
+  await p.click('.aspect .export-btn');
+  await Promise.all([p.waitForEvent('download'), p.click('.aspect .export-pop [data-format="png"]')]);
+  check('R3-T05: Seitenfilter (Diagrammauswahl) im Export', (await p.evaluate(() => ui.lastExport.metaText)).includes('Weitere Filter: Sterne: 5 ★'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

@@ -47,6 +47,7 @@ const ui = {
   tablePage: 1,
   textPages: { lob: 1, kritik: 1 },
   lastFocus: null,
+  lastExport: null, // Angaben zum letzten Export (für Tests und Statusmeldung)
 };
 
 /* ---------------- Hilfsfunktionen ---------------- */
@@ -319,7 +320,7 @@ function viewStart(st) {
   const aspects = ITEMS.map((it) => ({ it, d: itemDist(cur, it.code) })).filter((a) => a.d.reliable);
 
   return `
-    ${pageHead(st, "Übersicht", cur.length)}
+    ${pageHead(st, "Übersicht", cur.length, { actions: `<button type="button" class="btn secondary" data-action="export-page">Übersicht als PDF</button>` })}
 
     <section class="hero" aria-label="Kennzahlen">
       <article class="card card-hero">
@@ -1169,6 +1170,7 @@ function render() {
   const root = $("#view-root");
   try {
     root.innerHTML = views[st.view](st);
+    decorateExports(root);
   } catch (err) {
     console.error(err);
     root.innerHTML = `<div class="card error" role="alert"><h2 class="card-title">Die Ansicht konnte nicht geladen werden.</h2><p>${esc(err.message)}</p><a class="btn" href="#/start">Zur Übersicht</a></div>`;
@@ -1305,8 +1307,17 @@ function bind() {
     const el = e.target.closest("[data-action]");
     if (!el || el.tagName === "SELECT") {
       if (!e.target.closest(".info-pop")) closeInfos();
+      closeExportMenus();
       return;
     }
+    if (el.dataset.action === "export-menu") {
+      closeInfos();
+      toggleExportMenu(el);
+      return;
+    }
+    closeExportMenus();
+    if (el.dataset.action === "export-card") return exportCard(el, el.dataset.format);
+    if (el.dataset.action === "export-page") return exportPage();
     const a = el.dataset.action;
     const { params } = parseHash();
     if (a === "info") {
@@ -1412,6 +1423,12 @@ function bind() {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      const openExport = $(".export-btn[aria-expanded='true']");
+      if (openExport) {
+        closeExportMenus();
+        openExport.focus();
+        return;
+      }
       const openInfo = $(".info-btn[aria-expanded='true']");
       if (openInfo) {
         closeInfos();
