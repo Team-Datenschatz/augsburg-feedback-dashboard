@@ -101,6 +101,28 @@ const CATALOG = [
   // BEISPIELDATEN: Services der Stadtkämmerei sind fiktiv.
   { office: "Stadtkämmerei", services: ["Hundesteuer anmelden", "SEPA-Lastschriftmandat erteilen"] },
 ];
+/* ---------- Abteilungen (SIMULIERT) ----------
+   MOCK-DATEN: Der Fragebogen liefert nur den Service (Q00). Abteilungen und ihre
+   Zuordnung zu Services sind frei erfunden, damit Filter und Rollen erprobt werden können.
+   TODO(Klärung): Echte Organisationsstruktur (Abteilungen je Dienststelle, Zuordnung der
+   Services) und Berechtigungen je Abteilung liefern lassen und diese Liste ersetzen. */
+const DEPARTMENTS_MOCK = [
+  { office: "Bürgeramt", name: "Meldewesen", services: ["Meldebescheinigung beantragen", "Wohnsitz ummelden"] },
+  { office: "Bürgeramt", name: "Bürgerservice", services: ["Führungszeugnis beantragen"] },
+  { office: "Standesamt", name: "Urkundenstelle", services: ["Geburtsurkunde bestellen", "Eheurkunde bestellen", "Sterbeurkunde bestellen"] },
+  { office: "Kfz-Zulassungsstelle", name: "Zulassung", services: ["Fahrzeug zulassen", "Fahrzeug außer Betrieb setzen"] },
+  { office: "Kfz-Zulassungsstelle", name: "Kennzeichenvergabe", services: ["Wunschkennzeichen reservieren"] },
+  { office: "Ordnungsamt", name: "Verkehrsangelegenheiten", services: ["Bewohnerparkausweis beantragen"] },
+  { office: "Ordnungsamt", name: "Gewerbeangelegenheiten", services: ["Gewerbe anmelden"] },
+  { office: "Ausländerbehörde", name: "Aufenthalt", services: ["Aufenthaltstitel verlängern"] },
+  { office: "Ausländerbehörde", name: "Einreise und Verpflichtungserklärungen", services: ["Verpflichtungserklärung abgeben"] },
+  { office: "Stadtkämmerei", name: "Steueramt", services: ["Hundesteuer anmelden"] },
+  { office: "Stadtkämmerei", name: "Stadtkasse", services: ["SEPA-Lastschriftmandat erteilen"] },
+];
+const DEPARTMENTS = DEPARTMENTS_MOCK.map((d) => d.name);
+const DEPARTMENT_TO_OFFICE = Object.fromEntries(DEPARTMENTS_MOCK.map((d) => [d.name, d.office]));
+const SERVICE_TO_DEPARTMENT = Object.fromEntries(DEPARTMENTS_MOCK.flatMap((d) => d.services.map((s) => [s, d.name])));
+
 const OFFICES = CATALOG.map((c) => c.office);
 const SERVICE_TO_OFFICE = Object.fromEntries(CATALOG.flatMap((c) => c.services.map((s) => [s, c.office])));
 const ALL_SERVICES = CATALOG.flatMap((c) => c.services);
@@ -275,7 +297,9 @@ function periodOptions(type, bounds) {
     for (let d = dayStart(bounds.last); d >= addDays(dayStart(bounds.first), -6); d = addDays(d, -7)) {
       const w = isoWeek(d);
       const from = isoWeekStart(w.year, w.week);
-      out.push({ id: weekId(w), label: `KW ${w.week} / ${w.year} · ${dm(from)}–${dm(addDays(from, 6))}` });
+      const to = addDays(from, 6);
+      const span = from.getMonth() === to.getMonth() ? `${from.getDate()}.–${dm(to)}` : `${dm(from)}–${dm(to)}`;
+      out.push({ id: weekId(w), label: `KW ${w.week} / ${w.year} · ${span}` });
     }
   } else if (type === "monat") {
     for (let d = new Date(bounds.last.getFullYear(), bounds.last.getMonth(), 1); d >= new Date(bounds.first.getFullYear(), bounds.first.getMonth(), 1); d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {

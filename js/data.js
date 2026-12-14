@@ -192,6 +192,7 @@ function normalizeRow(row) {
     language: row.startlanguage || "",
     service,
     office: service ? SERVICE_TO_OFFICE[service] || UNASSIGNED_OFFICE : UNASSIGNED_OFFICE,
+    department: (service && SERVICE_TO_DEPARTMENT[service]) || null, // simuliert, siehe DEPARTMENTS_MOCK
     stars: parseScaleValue(row.G01Q02),
     items,
     textNegative: (row.G01Q04 || "").trim(),

@@ -96,6 +96,15 @@
             </span>
             <select id="filter-office"></select>
           </label>
+          <div class="filter filter-department">
+            <span class="filter-label">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V10h6v11M14 21V4h6v17M4 21h16"/></svg>
+              <label for="filter-department">Abteilung</label>
+              <span class="sim-tag">simuliert</span>
+              <span class="info-wrap"><button type="button" class="info-btn" data-action="info" aria-expanded="false" aria-controls="info-abteilung" aria-label="Hinweis zum Abteilungsfilter">i</button><span class="info-pop" id="info-abteilung" role="note" hidden>Abteilungen sind <b>simuliert</b>: Der Fragebogen liefert nur den Online-Service. Die Abteilungen und ihre Zuordnung zu Services sind Mock-Daten (siehe Daten &amp; Methodik), bis die echte Organisationsstruktur vorliegt.</span></span>
+            </span>
+            <select id="filter-department"></select>
+          </div>
           <label class="filter">
             <span class="filter-label">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>
@@ -103,7 +112,7 @@
             </span>
             <select id="filter-service"></select>
           </label>
-          <button type="button" class="btn-link reset-filters" id="reset-filters" hidden>Filter zurücksetzen</button>
+          <button type="button" class="btn-link reset-filters" id="reset-filters" hidden>× Zurücksetzen</button>
         </div>
       </div>
 

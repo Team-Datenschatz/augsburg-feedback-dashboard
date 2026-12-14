@@ -25,7 +25,7 @@ const VIEWS = {
 /* Menübeschriftungen = Seitentitel; weiches Trennzeichen nur für die schmale Mobilnavigation. */
 const NAV_LABELS = { ...VIEWS, bewertungen: "Bewertungs\u00ADübersicht" };
 const VIEW_ALIASES = { rueckmeldungen: "alle-bewertungen", einzelbewertungen: "alle-bewertungen" };
-const GLOBAL_KEYS = ["zeitraum", "dienststelle", "service"];
+const GLOBAL_KEYS = ["zeitraum", "dienststelle", "abteilung", "service"];
 const ROLE_KEY = "afd.demoRolle.v1";
 const PAGE_SIZE = 25;
 const TEXT_PAGE_SIZE = 8;
@@ -106,10 +106,18 @@ function currentRole() {
 function allowedOffices() {
   return currentRole().offices || OFFICES;
 }
-function allowedServices(office) {
+function allowedDepartments(office) {
   const offices = office && office !== "Alle" ? [office] : allowedOffices();
-  return CATALOG.filter((c) => offices.includes(c.office)).flatMap((c) => c.services);
+  return DEPARTMENTS_MOCK.filter((d) => offices.includes(d.office)).map((d) => d.name);
 }
+function allowedServices(office, department) {
+  const offices = office && office !== "Alle" ? [office] : allowedOffices();
+  return CATALOG.filter((c) => offices.includes(c.office))
+    .flatMap((c) => c.services)
+    .filter((s) => !department || department === "Alle" || SERVICE_TO_DEPARTMENT[s] === department);
+}
+/* Services im aktuellen Filterbereich (Dienststelle + Abteilung). */
+const scopeServices = (st) => allowedServices(st.office, st.department);
 
 /* Prüft globale Filter und korrigiert widersprüchliche Kombinationen. */
 function sanitizeGlobals(params) {
@@ -126,7 +134,12 @@ function sanitizeGlobals(params) {
     notes.push(`Dienststelle „${out.dienststelle}“ ist unbekannt – Filter zurückgesetzt.`);
     delete out.dienststelle;
   }
-  if (out.service && out.service !== "Alle" && !allowedServices(out.dienststelle).includes(out.service)) {
+  if (out.abteilung && out.abteilung !== "Alle" && !allowedDepartments(out.dienststelle).includes(out.abteilung)) {
+    const owner = DEPARTMENT_TO_OFFICE[out.abteilung];
+    notes.push(owner ? `Abteilung „${out.abteilung}“ zurückgesetzt: Sie gehört zur Dienststelle „${owner}“.` : `Abteilung „${out.abteilung}“ ist unbekannt – Filter zurückgesetzt.`);
+    delete out.abteilung;
+  }
+  if (out.service && out.service !== "Alle" && !allowedServices(out.dienststelle, out.abteilung).includes(out.service)) {
     const owner = SERVICE_TO_OFFICE[out.service];
     notes.push(
       owner
@@ -135,8 +148,10 @@ function sanitizeGlobals(params) {
     );
     delete out.service;
   }
-  // Verknüpfung: Ein gewählter Service bestimmt seine Dienststelle.
+  // Verknüpfung: Ein gewählter Service bestimmt Abteilung und Dienststelle, eine Abteilung ihre Dienststelle.
+  if (out.service && out.service !== "Alle" && (!out.abteilung || out.abteilung === "Alle") && SERVICE_TO_DEPARTMENT[out.service]) out.abteilung = SERVICE_TO_DEPARTMENT[out.service];
   if (out.service && out.service !== "Alle" && (!out.dienststelle || out.dienststelle === "Alle")) out.dienststelle = SERVICE_TO_OFFICE[out.service];
+  if (out.abteilung && out.abteilung !== "Alle" && (!out.dienststelle || out.dienststelle === "Alle")) out.dienststelle = DEPARTMENT_TO_OFFICE[out.abteilung];
   return { params: out, notes };
 }
 
@@ -150,16 +165,17 @@ function getState() {
     params: p,
     period: parsePeriodId(p.zeitraum, DATA.bounds),
     office: p.dienststelle || "Alle",
+    department: p.abteilung || "Alle",
     service: p.service || "Alle",
   };
 }
 
 function baseFilter(st, range) {
-  return applyFilters(DATA.records, { allowedOffices: allowedOffices(), range, office: st.office, service: st.service });
+  return applyFilters(DATA.records, { allowedOffices: allowedOffices(), range, office: st.office, department: st.department, service: st.service });
 }
 
 function isDefaultGlobal(st) {
-  return st.period.id === defaultPeriodId(DATA.bounds) && (st.office === "Alle" || !!currentRole().offices) && st.service === "Alle";
+  return st.period.id === defaultPeriodId(DATA.bounds) && (st.office === "Alle" || !!currentRole().offices) && st.department === "Alle" && st.service === "Alle";
 }
 
 /* ---------------- Bausteine ---------------- */
@@ -193,6 +209,7 @@ function deltaHtml(value, unit, st, { higherIsBetter = true, reliable = true } =
 
 function scopeText(st) {
   if (st.service !== "Alle") return esc(st.service);
+  if (st.department !== "Alle") return `${esc(st.office)} › ${esc(st.department)}`;
   if (st.office !== "Alle") return esc(st.office);
   return "Alle Dienststellen";
 }
@@ -332,7 +349,7 @@ function viewStart(st) {
 
 function insightGood(st, cur, aspects) {
   const best = [...aspects].sort((a, b) => b.d.groups.positive.pct - a.d.groups.positive.pct)[0];
-  const services = st.service === "Alle" ? serviceTable(cur, allowedServices(st.office)).filter((s) => s.reliable) : [];
+  const services = st.service === "Alle" ? serviceTable(cur, scopeServices(st)).filter((s) => s.reliable) : [];
   const top = services.sort((a, b) => b.mean - a.mean)[0];
   const praise = praiseComments(cur);
   const shown = praise.slice(0, 2);
@@ -392,7 +409,7 @@ function insightAttention(st, cur) {
   if (st.service !== "Alle") {
     body = `<p class="empty">Ein einzelner Service ist ausgewählt.</p>`;
   } else {
-    const rows = serviceTable(cur, allowedServices(st.office));
+    const rows = serviceTable(cur, scopeServices(st));
     const lowest = rows.filter((r) => r.reliable).sort((a, b) => a.mean - b.mean).slice(0, 3);
     body = serviceBars(lowest, { showOffice: st.office === "Alle" });
   }
@@ -407,7 +424,7 @@ function insightAttention(st, cur) {
 }
 
 function trendChart(st) {
-  const recs = applyFilters(DATA.records, { allowedOffices: allowedOffices(), office: st.office, service: st.service });
+  const recs = applyFilters(DATA.records, { allowedOffices: allowedOffices(), office: st.office, department: st.department, service: st.service });
   const series = monthlySeries(recs, st.period.to < DATA.bounds.last ? st.period.to : DATA.bounds.last);
   const W = 460;
   const H = 210;
@@ -551,7 +568,7 @@ const parseDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? new Date(+s.slice
 
 function tableScope(st) {
   const offices = st.office !== "Alle" ? [st.office] : allowedOffices();
-  return { offices, services: (office) => allowedServices(office && office !== "Alle" ? office : st.office).filter((s) => offices.includes(SERVICE_TO_OFFICE[s])) };
+  return { offices, services: (office) => allowedServices(office && office !== "Alle" ? office : st.office, st.department).filter((s) => offices.includes(SERVICE_TO_OFFICE[s])) };
 }
 
 function tableFilters(params, st) {
@@ -769,7 +786,7 @@ function textSection(key, title, symbol, list, field, question, note = "") {
 /* ---------------- Ansicht: Services vergleichen ---------------- */
 
 function viewServices(st) {
-  const base = applyFilters(DATA.records, { allowedOffices: allowedOffices(), range: st.period, office: st.office });
+  const base = applyFilters(DATA.records, { allowedOffices: allowedOffices(), range: st.period, office: st.office, department: st.department });
   const sort = ["asc", "desc", "n", "name"].includes(st.params.sortierung) ? st.params.sortierung : "asc";
   const offices = st.office !== "Alle" ? [st.office] : allowedOffices();
   const sorter = {
@@ -782,7 +799,7 @@ function viewServices(st) {
     .map((office) => {
       const recs = base.filter((r) => r.office === office);
       const od = starDist(recs);
-      const rows = serviceTable(recs, CATALOG.find((c) => c.office === office).services);
+      const rows = serviceTable(recs, CATALOG.find((c) => c.office === office).services.filter((sv) => st.department === "Alle" || SERVICE_TO_DEPARTMENT[sv] === st.department));
       const ordered = [...rows.filter((r) => r.reliable).sort(sorter), ...rows.filter((r) => !r.reliable).sort((a, b) => b.n - a.n)];
       return `<section class="office-section" aria-labelledby="office-${esc(office)}">
         <header class="office-head">
@@ -866,9 +883,10 @@ function viewData(st) {
     </section>
 
     <section class="card">
-      <h3 class="card-title">Zuordnung Service → Dienststelle <span class="flag">Beispiel</span></h3>
-      <table><thead><tr><th scope="col">Dienststelle</th><th scope="col">Online-Services</th></tr></thead>
-      <tbody>${CATALOG.map((c) => `<tr><td>${esc(c.office)}</td><td>${c.services.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table>
+      <h3 class="card-title">Zuordnung Service → Abteilung → Dienststelle <span class="flag">Beispiel</span> <span class="flag">Abteilungen simuliert</span></h3>
+      <table><thead><tr><th scope="col">Dienststelle</th><th scope="col">Abteilung (simuliert)</th><th scope="col">Online-Services</th></tr></thead>
+      <tbody>${DEPARTMENTS_MOCK.map((d) => `<tr><td>${esc(d.office)}</td><td>${esc(d.name)}</td><td>${d.services.map(esc).join(", ")}</td></tr>`).join("")}</tbody></table>
+      <p class="muted">Der Fragebogen liefert nur den Service. Abteilungen und ihre Zuordnung sind Mock-Daten, bis die echte Organisationsstruktur vorliegt.</p>
     </section>
 
     <section class="card" id="themen">
@@ -974,11 +992,24 @@ function renderFilters(st) {
   officeSel.title = role.offices ? "Durch die Demo-Rolle festgelegt" : "";
   officeSel.closest(".filter").classList.toggle("is-set", st.office !== "Alle" && !role.offices);
 
-  const groups = CATALOG.filter((c) => (st.office === "Alle" ? offices.includes(c.office) : c.office === st.office));
+  const scopeOffices = st.office === "Alle" ? offices : [st.office];
+  const depSel = $("#filter-department");
+  const depGroups = scopeOffices.map((o) => [o, allowedDepartments(o)]).filter(([, d]) => d.length);
+  const depOpt = (d) => `<option ${d === st.department ? "selected" : ""}>${esc(d)}</option>`;
+  depSel.innerHTML =
+    `<option value="Alle">Alle Abteilungen</option>` +
+    (depGroups.length === 1 ? depGroups[0][1].map(depOpt).join("") : depGroups.map(([o, d]) => `<optgroup label="${esc(o)}">${d.map(depOpt).join("")}</optgroup>`).join(""));
+  depSel.closest(".filter").classList.toggle("is-set", st.department !== "Alle");
+
+  const groups = CATALOG.filter((c) => scopeOffices.includes(c.office));
   const svcSel = $("#filter-service");
   svcSel.innerHTML =
     `<option value="Alle">Alle Services</option>` +
-    groups.map((g) => `<optgroup label="${esc(g.office)}">${g.services.map((s) => `<option ${s === st.service ? "selected" : ""}>${esc(s)}</option>`).join("")}</optgroup>`).join("");
+    groups
+      .map((g) => [g, allowedServices(g.office, st.department)])
+      .filter(([, list]) => list.length)
+      .map(([g, list]) => `<optgroup label="${esc(g.office)}">${list.map((s) => `<option ${s === st.service ? "selected" : ""}>${esc(s)}</option>`).join("")}</optgroup>`)
+      .join("");
   svcSel.closest(".filter").classList.toggle("is-set", st.service !== "Alle");
 
   $("#reset-filters").hidden = isDefaultGlobal(st);
@@ -1035,10 +1066,10 @@ function updateParams(changes) {
 function exportCsv() {
   const st = getState();
   const recs = baseFilter(st, st.period);
-  const head = ["id", "submitdate", "Q00", "Dienststelle", "G01Q02", ...ITEMS.map((i) => i.field), "G01Q04", "G01Q05"];
+  const head = ["id", "submitdate", "Q00", "Dienststelle", "Abteilung (simuliert)", "G01Q02", ...ITEMS.map((i) => i.field), "G01Q04", "G01Q05"];
   const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const lines = recs.map((r) =>
-    [r.id, r.submitted ? r.submitted.toISOString() : "", r.service, r.office, r.stars ?? "", ...ITEMS.map((i) => r.items[i.code] ?? ""), r.textNegative, r.textPositive].map(q).join(";")
+    [r.id, r.submitted ? r.submitted.toISOString() : "", r.service, r.office, r.department ?? "", r.stars ?? "", ...ITEMS.map((i) => r.items[i.code] ?? ""), r.textNegative, r.textPositive].map(q).join(";")
   );
   const blob = new Blob(["﻿" + [head.map(q).join(";"), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
@@ -1105,22 +1136,40 @@ function bind() {
     const { params } = parseHash();
     const office = e.target.value;
     const changes = { dienststelle: office };
+    const dropped = [];
+    if (params.abteilung && DEPARTMENT_TO_OFFICE[params.abteilung] !== office) {
+      changes.abteilung = "";
+      dropped.push(`Abteilung „${params.abteilung}“`);
+    }
     if (params.service && SERVICE_TO_OFFICE[params.service] !== office) {
       changes.service = "";
-      toast(office === "Alle" ? `Service „${params.service}“ zurückgesetzt.` : `Service „${params.service}“ zurückgesetzt, weil er nicht zur Dienststelle „${office}“ gehört.`);
+      dropped.push(`Service „${params.service}“`);
+    }
+    if (dropped.length) toast(`${dropped.join(" und ")} zurückgesetzt${office === "Alle" ? "" : `, weil nicht Teil der Dienststelle „${office}“`}.`);
+    updateParams(changes);
+  });
+  // Abteilung gewählt → Dienststelle wird gesetzt; nicht passender Service wird aufgehoben.
+  $("#filter-department").addEventListener("change", (e) => {
+    const { params } = parseHash();
+    const dep = e.target.value;
+    const changes = { abteilung: dep };
+    if (dep !== "Alle") changes.dienststelle = DEPARTMENT_TO_OFFICE[dep];
+    if (params.service && SERVICE_TO_DEPARTMENT[params.service] !== dep) {
+      changes.service = "";
+      toast(`Service „${params.service}“ zurückgesetzt${dep === "Alle" ? "" : `, weil nicht Teil der Abteilung „${dep}“`}.`);
     }
     updateParams(changes);
   });
-  // Service gewählt → zugehörige Dienststelle wird automatisch gesetzt.
+  // Service gewählt → zugehörige Abteilung und Dienststelle werden automatisch gesetzt.
   $("#filter-service").addEventListener("change", (e) => {
     const service = e.target.value;
-    updateParams(service === "Alle" ? { service } : { service, dienststelle: SERVICE_TO_OFFICE[service] });
+    updateParams(service === "Alle" ? { service } : { service, abteilung: SERVICE_TO_DEPARTMENT[service] || "", dienststelle: SERVICE_TO_OFFICE[service] });
   });
   $("#reset-filters").addEventListener("click", () => {
     const { view, params } = parseHash();
     const local = Object.fromEntries(Object.entries(params).filter(([k]) => !GLOBAL_KEYS.includes(k)));
     location.hash = buildHash(view, local);
-    toast("Zeitraum, Dienststelle und Service zurückgesetzt.");
+    toast("Zeitraum, Dienststelle, Abteilung und Service zurückgesetzt.");
   });
   $("#demo-role").addEventListener("change", (e) => {
     localStorage.setItem(ROLE_KEY, e.target.value);

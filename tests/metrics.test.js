@@ -12,7 +12,7 @@ const src = ["config.js", "data.js", "metrics.js"]
 const ctx = vm.createContext({ console });
 const M = vm.runInContext(
   src +
-    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, parsePeriodId, periodOptions, switchPeriodType, defaultPeriodId, isoWeek, isoWeekStart, PERIOD_TYPES, DATA_START, SAMPLE_RECORDS, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
+    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, parsePeriodId, periodOptions, switchPeriodType, defaultPeriodId, isoWeek, isoWeekStart, PERIOD_TYPES, DATA_START, SAMPLE_RECORDS, DEPARTMENTS_MOCK, SERVICE_TO_DEPARTMENT, ALL_SERVICES, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
   ctx
 );
 
@@ -184,4 +184,16 @@ test("Stadtkämmerei ist im Katalog und hat Beispieldaten", () => {
   assert.ok(entry && entry.services.length > 0);
   const n = M.SAMPLE_RECORDS.filter((r) => r.office === "Stadtkämmerei" && r.complete).length;
   assert.ok(n > 100, `nur ${n} Datensätze`);
+});
+
+test("Abteilungen (simuliert): jeder Service genau einer Abteilung derselben Dienststelle", () => {
+  for (const svc of M.ALL_SERVICES) {
+    const deps = M.DEPARTMENTS_MOCK.filter((d) => d.services.includes(svc));
+    assert.equal(deps.length, 1, svc);
+    assert.equal(deps[0].office, M.SERVICE_TO_OFFICE[svc], svc);
+  }
+  const r = M.SAMPLE_RECORDS.find((x) => x.service === "Hundesteuer anmelden");
+  assert.equal(r.department, "Steueramt");
+  const filtered = M.applyFilters(M.SAMPLE_RECORDS, { department: "Stadtkasse" });
+  assert.ok(filtered.length > 0 && filtered.every((x) => x.service === "SEPA-Lastschriftmandat erteilen"));
 });

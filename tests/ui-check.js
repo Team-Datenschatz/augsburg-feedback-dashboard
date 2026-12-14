@@ -213,12 +213,33 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   await go('#/start');
   await p.selectOption('#filter-service', 'Hundesteuer anmelden'); await wait(200);
   check('R3-T08: Service setzt Dienststelle automatisch', (await p.inputValue('#filter-office')) === 'Stadtkämmerei' && url().includes('dienststelle=Stadtkämmerei'));
+  await go('#/start?dienststelle=Stadtkämmerei');
   const svcList = await p.$$eval('#filter-service option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'));
   check('R3-T08: Service-Liste zeigt nur Services der Dienststelle', svcList.join() === 'Hundesteuer anmelden,SEPA-Lastschriftmandat erteilen', svcList.join());
+  await p.selectOption('#filter-service', 'Hundesteuer anmelden'); await wait(200);
   await p.selectOption('#filter-office', 'Alle'); await wait(200);
   check('R3-T08: „Alle Dienststellen“ hebt den Service auf (kein Widerspruch)', !url().includes('service=') && !url().includes('dienststelle='));
   await go('#/start?service=Gewerbe%20anmelden');
   check('R3-T08: URL nur mit Service ergänzt die Dienststelle', url().includes('dienststelle=Ordnungsamt'));
+  // T09: Abteilung (simuliert)
+  await go('#/start');
+  const order = await p.$$eval('.filters .filter', (f) => f.map((x) => x.querySelector('select:not(#filter-period-type)')?.id || x.querySelector('select').id));
+  check('R3-T09: Abteilung zwischen Dienststelle und Service', order.join() === 'filter-period,filter-office,filter-department,filter-service', order.join());
+  check('R3-T09: Als simuliert gekennzeichnet, Hinweis hinter i', (await p.textContent('.filter-department .sim-tag')).includes('simuliert') && (await p.isHidden('#info-abteilung')));
+  await p.click('.filter-department .info-btn'); await wait(80);
+  check('R3-T09: Hinweis per Klick lesbar', (await p.isVisible('#info-abteilung')) && (await p.textContent('#info-abteilung')).includes('Mock-Daten'));
+  await p.keyboard.press('Escape');
+  await p.selectOption('#filter-department', 'Zulassung'); await wait(200);
+  check('R3-T09: Abteilung setzt Dienststelle', (await p.inputValue('#filter-office')) === 'Kfz-Zulassungsstelle');
+  const depSvcs = await p.$$eval('#filter-service option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'));
+  check('R3-T09: Service-Liste nur Services der Abteilung', depSvcs.join() === 'Fahrzeug zulassen,Fahrzeug außer Betrieb setzen', depSvcs.join());
+  await p.selectOption('#filter-office', 'Bürgeramt'); await wait(200);
+  check('R3-T09: Dienststellenwechsel hebt fremde Abteilung auf', !url().includes('abteilung=') && (await p.$$eval('#filter-department option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'))).join() === 'Meldewesen,Bürgerservice');
+  await go('#/start');
+  await p.selectOption('#filter-service', 'Wunschkennzeichen reservieren'); await wait(200);
+  check('R3-T09: Service setzt Abteilung und Dienststelle', url().includes('abteilung=Kennzeichenvergabe') && url().includes('dienststelle=Kfz-Zulassungsstelle'));
+  await go('#/start?dienststelle=Standesamt&abteilung=Zulassung');
+  check('R3-T09: Widersprüchliche URL korrigiert', !url().includes('abteilung=Zulassung'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

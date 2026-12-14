@@ -66,6 +66,7 @@ function applyFilters(records, f) {
     if (f.allowedOffices && !f.allowedOffices.includes(r.office)) return false;
     if (f.range && !inRange(r, f.range)) return false;
     if (f.office && f.office !== "Alle" && r.office !== f.office) return false;
+    if (f.department && f.department !== "Alle" && r.department !== f.department) return false;
     if (f.service && f.service !== "Alle" && r.service !== f.service) return false;
     return true;
   });
