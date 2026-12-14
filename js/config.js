@@ -130,51 +130,175 @@ const THEMES = [
 ];
 
 /* ---------- Zeiträume ----------
-   Vollständige Kalendermonate; Vergleich jeweils mit dem unmittelbar vorhergehenden
-   Zeitraum gleicher Länge. Datenbestand der Beispieldaten: 11/2024 – 10/2026. */
+   Zweistufige Auswahl: erst die Art, dann der konkrete Zeitraum.
+   Arten: Woche (ISO-Kalenderwoche, Mo–So) | Monat | Jahr (Kalenderjahr) |
+   Letzte 3 Monate | Freier Zeitraum (von/bis, tagesgenau).
+   Quartale und Halbjahre gibt es bewusst nicht.
+   Wert im URL-Parameter `zeitraum`: 2026-W44 | 2026-10 | 2026 | 3m | 2026-08-01..2026-10-31.
+   Vergleich jeweils mit dem vorhergehenden Zeitraum gleicher Art (Vorwoche, Vormonat,
+   Vorjahr, vorherige 3 Monate; freier Zeitraum: gleich viele Tage direkt davor).
+   Datenbestand der Beispieldaten: 01.11.2024 – 31.10.2026. */
 const DATA_START = new Date(2024, 10, 1);
 const DATA_END = new Date(2026, 9, 31, 23, 59, 59);
 const SAMPLE_LAST_UPDATED = "01.11.2026, 06:00 Uhr";
+
+const PERIOD_TYPES = [
+  { id: "woche", label: "Woche" },
+  { id: "monat", label: "Monat" },
+  { id: "jahr", label: "Jahr" },
+  { id: "3m", label: "Letzte 3 Monate" },
+  { id: "frei", label: "Freier Zeitraum" },
+];
+
+const DAY_MS = 864e5;
+const dayStart = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const dayEnd = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59);
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const pad2c = (n) => String(n).padStart(2, "0");
+const isoDate = (d) => `${d.getFullYear()}-${pad2c(d.getMonth() + 1)}-${pad2c(d.getDate())}`;
+const dm = (d) => `${pad2c(d.getDate())}.${pad2c(d.getMonth() + 1)}.`;
+const dmy = (d) => `${dm(d)}${d.getFullYear()}`;
+const MONTH_SHORT = (d) => d.toLocaleDateString("de-DE", { month: "short" });
+const MONTH_LONG = (d) => d.toLocaleDateString("de-DE", { month: "long" });
 
 function monthRange(y, m, months) {
   const from = new Date(y, m, 1);
   const to = new Date(y, m + months, 0, 23, 59, 59);
   return { from, to };
 }
-function shiftMonths(range, months) {
-  const f = range.from;
-  return monthRange(f.getFullYear(), f.getMonth() + months, monthsBetween(range));
-}
+
 function monthsBetween(range) {
   return (range.to.getFullYear() - range.from.getFullYear()) * 12 + range.to.getMonth() - range.from.getMonth() + 1;
 }
 
-/* Baut die Zeitraumauswahl relativ zum letzten vollständigen Monat im Datenbestand. */
-function buildPeriods(lastDate) {
-  const y = lastDate.getFullYear();
-  const m = lastDate.getMonth();
-  const qEndMonth = m - ((m + 1) % 3); // letztes abgeschlossenes Quartal
-  const qStart = qEndMonth - 2;
-  const qDate = new Date(y, qStart, 1);
-  const defs = [
-    { id: "3m", name: "Letzte 3 Monate", ...monthRange(y, m - 2, 3) },
-    { id: "1m", name: "Letzter Monat", ...monthRange(y, m, 1) },
-    { id: "q", name: `${Math.floor(qDate.getMonth() / 3) + 1}. Quartal ${qDate.getFullYear()}`, ...monthRange(y, qStart, 3) },
-    { id: "12m", name: "Letzte 12 Monate", ...monthRange(y, m - 11, 12) },
-  ];
-  return defs.map((p) => {
-    const prev = shiftMonths(p, -monthsBetween(p));
-    return { ...p, label: `${p.name} (${rangeLabel(p)})`, rangeText: rangeLabel(p), prev, prevLabel: rangeLabel(prev) };
-  });
+/* ISO-8601-Kalenderwoche: Woche beginnt Montag; KW 1 enthält den 4. Januar. */
+function isoWeek(d) {
+  const thu = addDays(dayStart(d), 3 - ((d.getDay() + 6) % 7));
+  const year = thu.getFullYear();
+  return { year, week: 1 + Math.round((thu - isoWeekStart(year, 1)) / (7 * DAY_MS) - 3 / 7) };
 }
+function isoWeekStart(year, week) {
+  const jan4 = new Date(year, 0, 4);
+  return addDays(jan4, -((jan4.getDay() + 6) % 7) + (week - 1) * 7);
+}
+const weekId = (w) => `${w.year}-W${pad2c(w.week)}`;
 
 function rangeLabel(r) {
-  const o = { month: "short", year: "numeric" };
-  const a = r.from.toLocaleDateString("de-DE", o);
-  const b = r.to.toLocaleDateString("de-DE", o);
+  const a = `${MONTH_SHORT(r.from)} ${r.from.getFullYear()}`;
+  const b = `${MONTH_SHORT(r.to)} ${r.to.getFullYear()}`;
   if (a === b) return a;
-  if (r.from.getFullYear() === r.to.getFullYear()) return `${r.from.toLocaleDateString("de-DE", { month: "short" })} – ${b}`;
+  if (r.from.getFullYear() === r.to.getFullYear()) return `${MONTH_SHORT(r.from)} – ${b}`;
   return `${a} – ${b}`;
+}
+
+/* Letzter vollständiger Monat im Datenbestand. */
+function lastFullMonth(bounds) {
+  const l = bounds.last;
+  const isLastDay = addDays(l, 1).getMonth() !== l.getMonth();
+  return isLastDay ? new Date(l.getFullYear(), l.getMonth(), 1) : new Date(l.getFullYear(), l.getMonth() - 1, 1);
+}
+
+function defaultPeriodId(bounds) {
+  const m = lastFullMonth(bounds);
+  return `${m.getFullYear()}-${pad2c(m.getMonth() + 1)}`;
+}
+
+/* Hinweis bei Zeiträumen, die nur teilweise im Datenbestand liegen (z. B. laufendes Jahr). */
+function coverageNote(r, bounds) {
+  const first = dayStart(bounds.first);
+  const last = dayEnd(bounds.last);
+  if (r.from >= first && r.to <= last) return "";
+  const a = r.from < first ? first : r.from;
+  const b = r.to > last ? last : r.to;
+  return `Daten ${dm(a)}–${dmy(b)}`;
+}
+
+/* Wandelt den URL-Wert in einen Zeitraum um; null, wenn ungültig oder ohne Daten. */
+function parsePeriodId(id, bounds) {
+  const s = String(id || "");
+  let p = null;
+  let m;
+  if ((m = s.match(/^(\d{4})-W(\d{2})$/))) {
+    const year = +m[1];
+    const week = +m[2];
+    const from = isoWeekStart(year, week);
+    if (week < 1 || isoWeek(from).year !== year || isoWeek(from).week !== week) return null;
+    const pf = addDays(from, -7);
+    const pw = isoWeek(pf);
+    p = {
+      type: "woche", from, to: dayEnd(addDays(from, 6)),
+      rangeText: `KW ${week} / ${year} (${dm(from)}–${dmy(addDays(from, 6))})`,
+      prev: { from: pf, to: dayEnd(addDays(pf, 6)) }, prevLabel: `KW ${pw.week} / ${pw.year}`,
+    };
+  } else if ((m = s.match(/^(\d{4})-(\d{2})$/))) {
+    const y = +m[1];
+    const mo = +m[2] - 1;
+    if (mo < 0 || mo > 11) return null;
+    const r = monthRange(y, mo, 1);
+    const pr = monthRange(y, mo - 1, 1);
+    p = { type: "monat", ...r, rangeText: rangeLabel(r), prev: pr, prevLabel: rangeLabel(pr) };
+  } else if ((m = s.match(/^(\d{4})$/))) {
+    const y = +m[1];
+    const r = monthRange(y, 0, 12);
+    p = { type: "jahr", ...r, rangeText: String(y), prev: monthRange(y - 1, 0, 12), prevLabel: String(y - 1) };
+    // TODO(Klärung): Bei einem Teiljahr (z. B. laufendes Jahr) wird mit dem ganzen Vorjahr verglichen.
+  } else if (s === "3m") {
+    const lm = lastFullMonth(bounds);
+    const r = monthRange(lm.getFullYear(), lm.getMonth() - 2, 3);
+    const pr = monthRange(lm.getFullYear(), lm.getMonth() - 5, 3);
+    p = { type: "3m", ...r, rangeText: rangeLabel(r), prev: pr, prevLabel: rangeLabel(pr) };
+  } else if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})\.\.(\d{4})-(\d{2})-(\d{2})$/))) {
+    const from = new Date(+m[1], +m[2] - 1, +m[3]);
+    const toDay = new Date(+m[4], +m[5] - 1, +m[6]);
+    if (isoDate(from) !== `${m[1]}-${m[2]}-${m[3]}` || isoDate(toDay) !== `${m[4]}-${m[5]}-${m[6]}`) return null;
+    if (toDay < from) return null; // Ende muss am oder nach dem Start liegen
+    const days = Math.round((toDay - from) / DAY_MS) + 1;
+    const pf = addDays(from, -days);
+    const pt = addDays(from, -1);
+    p = {
+      type: "frei", from, to: dayEnd(toDay),
+      rangeText: `${dmy(from)} – ${dmy(toDay)}`,
+      prev: { from: pf, to: dayEnd(pt) }, prevLabel: `${dmy(pf)} – ${dmy(pt)}`,
+    };
+  }
+  if (!p) return null;
+  if (p.to < dayStart(bounds.first) || p.from > dayEnd(bounds.last)) return null; // keine Daten im Zeitraum
+  const note = coverageNote(p, bounds);
+  const typeLabel = PERIOD_TYPES.find((t) => t.id === p.type).label;
+  return { ...p, id: s, note, label: `${typeLabel}: ${p.rangeText}${note ? ` (${note})` : ""}` };
+}
+
+/* Auswahlliste für die zweite Stufe, neueste zuerst. */
+function periodOptions(type, bounds) {
+  const out = [];
+  if (type === "woche") {
+    for (let d = dayStart(bounds.last); d >= addDays(dayStart(bounds.first), -6); d = addDays(d, -7)) {
+      const w = isoWeek(d);
+      const from = isoWeekStart(w.year, w.week);
+      out.push({ id: weekId(w), label: `KW ${w.week} / ${w.year} · ${dm(from)}–${dm(addDays(from, 6))}` });
+    }
+  } else if (type === "monat") {
+    for (let d = new Date(bounds.last.getFullYear(), bounds.last.getMonth(), 1); d >= new Date(bounds.first.getFullYear(), bounds.first.getMonth(), 1); d = new Date(d.getFullYear(), d.getMonth() - 1, 1)) {
+      out.push({ id: `${d.getFullYear()}-${pad2c(d.getMonth() + 1)}`, label: `${MONTH_LONG(d)} ${d.getFullYear()}` });
+    }
+  } else if (type === "jahr") {
+    for (let y = bounds.last.getFullYear(); y >= bounds.first.getFullYear(); y--) {
+      const note = coverageNote(monthRange(y, 0, 12), bounds);
+      out.push({ id: String(y), label: `${y}${note ? ` (${note.replace(/^Daten /, "")})` : ""}` });
+    }
+  }
+  return out.filter((o) => parsePeriodId(o.id, bounds));
+}
+
+/* Wechsel der Art: der neue Zeitraum enthält möglichst das Ende des bisherigen. */
+function switchPeriodType(type, current, bounds) {
+  const end = current && current.to < bounds.last ? current.to : bounds.last;
+  if (type === "woche") return weekId(isoWeek(end));
+  if (type === "monat") return current && current.type === "jahr" && current.to > bounds.last ? defaultPeriodId(bounds) : `${end.getFullYear()}-${pad2c(end.getMonth() + 1)}`;
+  if (type === "jahr") return String(end.getFullYear());
+  if (type === "3m") return "3m";
+  const from = current && current.from > bounds.first ? current.from : bounds.first;
+  return `${isoDate(from)}..${isoDate(end)}`;
 }
 
 /* ---------- Demo-Rollen (simulieren Berechtigungen, keine echte Anmeldung) ---------- */

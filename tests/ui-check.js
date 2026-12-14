@@ -130,7 +130,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('Themenfilter von der Startseite als Chip', (await p.textContent('.text-filters')).includes('Thema: Hochladen von Nachweisen'));
 
   // Ticket 13/14: Services
-  await go('#/services');
+  await go('#/services?zeitraum=3m');
   const officeH = await p.$$eval('.office-head h3', (h) => h.map((x) => parseFloat(getComputedStyle(x).fontSize)));
   check('T13: Dienststellen als hervorgehobene Abschnitte', officeH.length === 6 && officeH.every((s) => s >= 20));
   check('T14: Kein Punkt-/Liniendiagramm mehr', (await p.$$('.dot, .dot-track, .ref-line')).length === 0);
@@ -191,6 +191,24 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   const sty = await p.$eval('#filter-office', (e) => { const c = getComputedStyle(e); return { fs: parseFloat(c.fontSize), bw: parseFloat(c.borderTopWidth) }; });
   check('R3-T06: Größere Schrift und dicke Umrandung', sty.fs >= 15 && sty.bw >= 2, JSON.stringify(sty));
   check('R3-T06: Aktiver Filter auch ohne Farbe erkennbar', (await p.$eval('#filter-office', (e) => getComputedStyle(e.closest('.filter').querySelector('span'), '::after').content)).includes('aktiv'));
+  // T07: Zeitraum zweistufig
+  await go('#/start');
+  check('R3-T07: Standard = letzter vollständiger Monat', url().includes('zeitraum=2026-10') && (await p.inputValue('#filter-period-type')) === 'monat');
+  const types = await p.$$eval('#filter-period-type option', (o) => o.map((x) => x.textContent));
+  check('R3-T07: Arten Woche | Monat | Jahr | Letzte 3 Monate | Freier Zeitraum, kein Quartal', types.join('|') === 'Woche|Monat|Jahr|Letzte 3 Monate|Freier Zeitraum' && !(await p.content()).includes('Quartal'), types.join('|'));
+  await p.selectOption('#filter-period-type', 'woche'); await wait(200);
+  check('R3-T07: Woche als ISO-KW lesbar', url().includes('zeitraum=2026-W44') && /KW 44 \/ 2026/.test(await p.textContent('#filter-period option:checked')) && /KW 44 \/ 2026/.test(await p.textContent('.context')));
+  await p.selectOption('#filter-period-type', 'frei'); await wait(200);
+  check('R3-T07: Freier Zeitraum mit Datumsfeldern', (await p.isVisible('#filter-from')) && (await p.isHidden('#filter-period')));
+  await p.fill('#filter-from', '2026-10-01'); await p.dispatchEvent('#filter-from', 'change'); await wait(150);
+  await p.fill('#filter-to', '2026-09-01'); await p.dispatchEvent('#filter-to', 'change'); await wait(150);
+  check('R3-T07: Validierung Ende >= Start', (await p.textContent('#period-error')).includes('nicht vor') && !url().includes('2026-09-01'));
+  await p.fill('#filter-to', '2026-10-15'); await p.dispatchEvent('#filter-to', 'change'); await wait(150);
+  check('R3-T07: Freier Zeitraum übernommen und lesbar', url().includes('zeitraum=2026-10-01..2026-10-15') && (await p.textContent('.context')).includes('01.10.2026 – 15.10.2026'));
+  await go('#/start?zeitraum=q');
+  check('R3-T07: Alter Quartals-Parameter fällt auf Standard zurück', url().includes('zeitraum=2026-10'));
+  await go('#/start?zeitraum=3m');
+  check('R3-T07: „Letzte 3 Monate“ weiter wählbar', (await p.inputValue('#filter-period-type')) === '3m' && (await p.isVisible('#period-hint')));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

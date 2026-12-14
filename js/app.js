@@ -38,7 +38,7 @@ const DATA = {
   source: "sample",
   fileName: "",
   lastUpdated: SAMPLE_LAST_UPDATED,
-  periods: buildPeriods(DATA_END),
+  bounds: { first: DATA_START, last: DATA_END }, // Datenbestand für die Zeitraumauswahl
 };
 
 const ui = {
@@ -115,7 +115,10 @@ function allowedServices(office) {
 function sanitizeGlobals(params) {
   const notes = [];
   const out = { ...params };
-  if (!DATA.periods.some((p) => p.id === out.zeitraum)) out.zeitraum = DATA.periods[0].id;
+  if (!parsePeriodId(out.zeitraum, DATA.bounds)) {
+    if (out.zeitraum) notes.push(`Zeitraum „${out.zeitraum}“ ist nicht verfügbar – Standardzeitraum (letzter vollständiger Monat) gesetzt.`);
+    out.zeitraum = defaultPeriodId(DATA.bounds);
+  }
   const role = currentRole();
   if (role.offices) {
     out.dienststelle = role.offices[0];
@@ -143,7 +146,7 @@ function getState() {
   return {
     view,
     params: p,
-    period: DATA.periods.find((x) => x.id === p.zeitraum),
+    period: parsePeriodId(p.zeitraum, DATA.bounds),
     office: p.dienststelle || "Alle",
     service: p.service || "Alle",
   };
@@ -154,7 +157,7 @@ function baseFilter(st, range) {
 }
 
 function isDefaultGlobal(st) {
-  return st.period.id === DATA.periods[0].id && (st.office === "Alle" || !!currentRole().offices) && st.service === "Alle";
+  return st.period.id === defaultPeriodId(DATA.bounds) && (st.office === "Alle" || !!currentRole().offices) && st.service === "Alle";
 }
 
 /* ---------------- Bausteine ---------------- */
@@ -198,7 +201,7 @@ function pageHead(st, title, n, { actions = "", back = "" } = {}) {
     <div class="page-head-main">
       ${back}
       <h2 class="page-title">${esc(title)}</h2>
-      <p class="context"><span>${esc(st.period.rangeText)}</span><span>${scopeText(st)}</span><span><b>N = ${fmtInt(n)}</b> Rückmeldungen</span>${info(
+      <p class="context"><span>${esc(st.period.rangeText)}${st.period.note ? ` <small>(${esc(st.period.note)})</small>` : ""}</span><span>${scopeText(st)}</span><span><b>N = ${fmtInt(n)}</b> Rückmeldungen</span>${info(
         `<b>N</b> = abgeschlossene Fragebögen im gewählten Zeitraum und Filter.<br>Vergleichszeitraum: ${esc(st.period.prevLabel)}.<br>Freiwilliges Feedback nach Nutzung – nicht repräsentativ für alle Augsburger Bürgerinnen und Bürger. Zusammenhänge sind keine nachgewiesenen Ursachen.`,
         "Erläuterung zur Datengrundlage"
       )}</p>
@@ -403,7 +406,7 @@ function insightAttention(st, cur) {
 
 function trendChart(st) {
   const recs = applyFilters(DATA.records, { allowedOffices: allowedOffices(), office: st.office, service: st.service });
-  const series = monthlySeries(recs, st.period.to);
+  const series = monthlySeries(recs, st.period.to < DATA.bounds.last ? st.period.to : DATA.bounds.last);
   const W = 460;
   const H = 210;
   const padL = 22;
@@ -413,7 +416,7 @@ function trendChart(st) {
   const step = (W - padL - padR) / series.length;
   const x = (i) => padL + (i + 0.5) * step;
   const y = (m) => padT + (1 - (m - 1) / 4) * (H - padT - padB);
-  const inSel = (pt) => pt.from >= st.period.from && pt.to <= st.period.to;
+  const inSel = (pt) => pt.to >= st.period.from && pt.from <= st.period.to;
   const bands = series.map((pt, i) => (inSel(pt) ? `<rect x="${x(i) - step / 2}" y="${padT - 14}" width="${step}" height="${H - padT - padB + 14}" class="sel-band"/>` : "")).join("");
   const grid = [1, 2, 3, 4, 5]
     .map((v) => `<line x1="${padL}" x2="${W - padR}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${padL - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${v}</text>`)
@@ -841,7 +844,7 @@ function viewData(st) {
           <tr><td>Mittlere / Kritische Bewertungen</td><td>Anteil 3 Sterne / 1 oder 2 Sterne</td><td>Rückmeldungen mit Sternebewertung</td></tr>
           <tr><td>Zustimmung</td><td>Anteil „stimme eher zu“ + „stimme voll und ganz zu“ je Aussage <code>G02Q03[…]</code></td><td>Antworten auf diese Aussage</td></tr>
           <tr><td>Ohne Angabe</td><td>Fehlende Antwort auf die jeweilige Frage. Bleibt im Datensatz, wird aber keiner Kategorie zugerechnet und nicht als eigene Kategorie angezeigt.</td><td>nicht im Nenner</td></tr>
-          <tr><td>Veränderung</td><td>Differenz zum vorhergehenden Zeitraum gleicher Länge; Anteile in Prozentpunkten (Pp.)</td><td>wie oben, je Zeitraum</td></tr>
+          <tr><td>Veränderung</td><td>Differenz zum vorhergehenden Zeitraum gleicher Art (Vorwoche, Vormonat, Vorjahr, vorherige 3 Monate; freier Zeitraum: gleich viele Tage direkt davor); Anteile in Prozentpunkten (Pp.)</td><td>wie oben, je Zeitraum</td></tr>
           <tr><td>Wenige Antworten</td><td>Hinweis unter ${MIN_N_RELIABLE} Antworten; unter ${MIN_N_SHOW} Antworten keine Werte</td><td>–</td></tr>
         </tbody>
       </table>
@@ -940,9 +943,27 @@ function toast(msg) {
 
 function renderFilters(st) {
   const role = currentRole();
+  const type = st.period.type;
+  $("#filter-period-type").innerHTML = PERIOD_TYPES.map((t) => `<option value="${t.id}" ${t.id === type ? "selected" : ""}>${esc(t.label)}</option>`).join("");
   const period = $("#filter-period");
-  period.innerHTML = DATA.periods.map((p) => `<option value="${p.id}" ${p.id === st.period.id ? "selected" : ""}>${esc(p.label)}</option>`).join("");
-  period.closest(".filter").classList.toggle("is-set", st.period.id !== DATA.periods[0].id);
+  const opts = periodOptions(type, DATA.bounds);
+  period.hidden = !opts.length;
+  period.innerHTML = opts.map((o) => `<option value="${o.id}" ${o.id === st.period.id ? "selected" : ""}>${esc(o.label)}</option>`).join("");
+  const free = $("#period-free");
+  free.hidden = type !== "frei";
+  ["#filter-from", "#filter-to"].forEach((sel) => {
+    const inp = $(sel);
+    inp.min = isoDate(DATA.bounds.first);
+    inp.max = isoDate(DATA.bounds.last);
+    inp.removeAttribute("aria-invalid");
+  });
+  if (type === "frei") {
+    $("#filter-from").value = isoDate(st.period.from);
+    $("#filter-to").value = isoDate(st.period.to);
+  }
+  $("#period-error").textContent = "";
+  $("#period-hint").textContent = type === "3m" ? st.period.rangeText : "";
+  period.closest(".filter").classList.toggle("is-set", st.period.id !== defaultPeriodId(DATA.bounds));
 
   const offices = allowedOffices();
   const officeSel = $("#filter-office");
@@ -1020,7 +1041,7 @@ function exportCsv() {
   const blob = new Blob(["﻿" + [head.map(q).join(";"), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `feedback-${st.period.id}${DATA.source === "sample" ? "-beispieldaten" : ""}.csv`;
+  a.download = `feedback-${st.period.id.replace(/[^0-9A-Za-z-]+/g, "_")}${DATA.source === "sample" ? "-beispieldaten" : ""}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -1036,12 +1057,11 @@ function handleImport(file) {
       const dated = res.records.filter((r) => r.date);
       if (!dated.length) throw new Error("Keine gültigen Datumsangaben gefunden.");
       const max = new Date(Math.max(...dated.map((r) => r.date)));
-      const lastFull = new Date(max.getFullYear(), max.getMonth() + 1, 0).getDate() === max.getDate() ? max : new Date(max.getFullYear(), max.getMonth(), 0);
       DATA.records = res.records;
       DATA.source = "import";
       DATA.fileName = file.name;
       DATA.lastUpdated = `Datenstand ${fmtDate(max)}`;
-      DATA.periods = buildPeriods(lastFull);
+      DATA.bounds = { first: new Date(Math.min(...dated.map((r) => r.date))), last: max };
       render();
       $("#import-msg").innerHTML = `<p class="ok-text">${fmtInt(res.records.length)} Datensätze geladen. Erkannte Aussagen: ${res.foundItems.join(", ") || "keine"}.</p>${
         res.unknownServices.length ? `<p class="error-text">Services ohne Dienststellen-Zuordnung (als „${UNASSIGNED_OFFICE}“ geführt): ${res.unknownServices.map(esc).join(", ")}</p>` : ""
@@ -1064,7 +1084,21 @@ function bind() {
     else if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus({ preventScroll: true });
   });
 
+  $("#filter-period-type").addEventListener("change", (e) => updateParams({ zeitraum: switchPeriodType(e.target.value, getState().period, DATA.bounds) }));
   $("#filter-period").addEventListener("change", (e) => updateParams({ zeitraum: e.target.value }));
+  ["#filter-from", "#filter-to"].forEach((sel) =>
+    $(sel).addEventListener("change", (e) => {
+      const from = $("#filter-from").value;
+      const to = $("#filter-to").value;
+      if (!from || !to) return;
+      if (to < from) {
+        $("#period-error").textContent = "Das Enddatum darf nicht vor dem Startdatum liegen.";
+        e.target.setAttribute("aria-invalid", "true");
+        return;
+      }
+      updateParams({ zeitraum: `${from}..${to}` });
+    })
+  );
   $("#filter-office").addEventListener("change", (e) => {
     const { params } = parseHash();
     const office = e.target.value;
@@ -1145,7 +1179,7 @@ function bind() {
       DATA.source = "sample";
       DATA.fileName = "";
       DATA.lastUpdated = SAMPLE_LAST_UPDATED;
-      DATA.periods = buildPeriods(DATA_END);
+      DATA.bounds = { first: DATA_START, last: DATA_END };
       render();
     }
   });

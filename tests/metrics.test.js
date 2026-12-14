@@ -12,7 +12,7 @@ const src = ["config.js", "data.js", "metrics.js"]
 const ctx = vm.createContext({ console });
 const M = vm.runInContext(
   src +
-    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, buildPeriods, SAMPLE_RECORDS, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
+    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, parsePeriodId, periodOptions, switchPeriodType, defaultPeriodId, isoWeek, isoWeekStart, PERIOD_TYPES, DATA_START, SAMPLE_RECORDS, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
   ctx
 );
 
@@ -103,16 +103,57 @@ test("Themenzuordnung ist stichwortbasiert und nachvollziehbar", () => {
   assert.equal(t.unassigned, 1);
 });
 
-test("Zeiträume: Vergleichszeitraum hat gleiche Länge und schließt direkt an", () => {
-  const periods = M.buildPeriods(M.DATA_END);
-  for (const p of periods) {
-    const len = (p.to.getFullYear() - p.from.getFullYear()) * 12 + p.to.getMonth() - p.from.getMonth();
-    const plen = (p.prev.to.getFullYear() - p.prev.from.getFullYear()) * 12 + p.prev.to.getMonth() - p.prev.from.getMonth();
-    assert.equal(len, plen, p.id);
-    assert.equal(new Date(p.prev.to.getTime() + 1000).getDate(), 1, `${p.id}: Vorzeitraum endet am Monatsende`);
-    assert.equal(new Date(p.prev.to.getTime() + 1000).getMonth(), p.from.getMonth());
-  }
-  assert.equal(periods.find((p) => p.id === "q").label.startsWith("3. Quartal 2026"), true);
+const BOUNDS = { first: new Date(2024, 10, 1), last: new Date(2026, 9, 31, 23, 59, 59) };
+const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+test("ISO-Kalenderwochen (Mo–So, KW 1 enthält den 4. Januar)", () => {
+  assert.equal(JSON.stringify(M.isoWeek(new Date(2026, 11, 14))), JSON.stringify({ year: 2026, week: 51 }));
+  assert.equal(JSON.stringify(M.isoWeek(new Date(2026, 11, 13))), JSON.stringify({ year: 2026, week: 50 }));
+  assert.equal(JSON.stringify(M.isoWeek(new Date(2024, 11, 30))), JSON.stringify({ year: 2025, week: 1 }));
+  assert.equal(JSON.stringify(M.isoWeek(new Date(2027, 0, 3))), JSON.stringify({ year: 2026, week: 53 }));
+  assert.equal(day(M.isoWeekStart(2026, 1)), "2025-12-29");
+  const p = M.parsePeriodId("2026-W43", BOUNDS);
+  assert.equal(day(p.from), "2026-10-19");
+  assert.equal(day(p.to), "2026-10-25");
+  assert.equal(p.rangeText, "KW 43 / 2026 (19.10.–25.10.2026)");
+  assert.equal(p.prevLabel, "KW 42 / 2026");
+  assert.equal(M.parsePeriodId("2025-W53", BOUNDS), null, "2025 hat keine KW 53");
+});
+
+test("Zeitraumarten: Woche, Monat, Jahr, Letzte 3 Monate, frei – kein Quartal/Halbjahr", () => {
+  assert.equal(JSON.stringify(M.PERIOD_TYPES.map((t) => t.id)), JSON.stringify(["woche", "monat", "jahr", "3m", "frei"]));
+  for (const old of ["q", "1m", "12m", "2026-Q3", "2026-H2"]) assert.equal(M.parsePeriodId(old, BOUNDS), null, old);
+  assert.equal(M.defaultPeriodId(BOUNDS), "2026-10");
+  const m = M.parsePeriodId("2026-10", BOUNDS);
+  assert.ok(m.prevLabel.startsWith("Sep") && m.prevLabel.endsWith("2026"), m.prevLabel);
+  const three = M.parsePeriodId("3m", BOUNDS);
+  assert.equal(day(three.from), "2026-08-01");
+  assert.equal(day(three.prev.from), "2026-05-01");
+  const y = M.parsePeriodId("2026", BOUNDS);
+  assert.ok(y.note.includes("31.10.2026"), "Teiljahr wird gekennzeichnet");
+  assert.equal(M.parsePeriodId("2023", BOUNDS), null, "keine Daten");
+});
+
+test("Freier Zeitraum: Ende >= Start, Vergleich mit gleich vielen Tagen davor", () => {
+  assert.equal(M.parsePeriodId("2026-10-10..2026-10-01", BOUNDS), null);
+  assert.equal(M.parsePeriodId("2026-02-30..2026-03-01", BOUNDS), null, "ungültiges Datum");
+  const p = M.parsePeriodId("2026-10-01..2026-10-10", BOUNDS);
+  assert.equal(day(p.prev.from), "2026-09-21");
+  assert.equal(day(p.prev.to), "2026-09-30");
+  assert.ok(M.parsePeriodId("2026-10-05..2026-10-05", BOUNDS), "ein einzelner Tag ist erlaubt");
+});
+
+test("Auswahllisten und Wechsel der Zeitraumart", () => {
+  const weeks = M.periodOptions("woche", BOUNDS);
+  assert.equal(weeks[0].id, "2026-W44");
+  assert.equal(weeks[weeks.length - 1].id, "2024-W44");
+  assert.equal(M.periodOptions("monat", BOUNDS).length, 24);
+  assert.equal(JSON.stringify(M.periodOptions("jahr", BOUNDS).map((o) => o.id)), JSON.stringify(["2026", "2025", "2024"]));
+  const cur = M.parsePeriodId("2026-08", BOUNDS);
+  assert.equal(M.switchPeriodType("woche", cur, BOUNDS), "2026-W36", "31.08.2026 ist ein Montag (KW 36)");
+  assert.equal(M.switchPeriodType("jahr", cur, BOUNDS), "2026");
+  assert.equal(M.switchPeriodType("frei", cur, BOUNDS), "2026-08-01..2026-08-31");
+  assert.equal(M.switchPeriodType("monat", M.parsePeriodId("2026", BOUNDS), BOUNDS), "2026-10");
 });
 
 test("CSV-Import mit Spaltenüberschrift „Feldcode. Fragetext“", () => {
