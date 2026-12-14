@@ -392,7 +392,7 @@ function insightAttention(st, cur) {
     body = serviceBars(lowest, { showOffice: st.office === "Alle" });
   }
   return `<article class="card insight">
-    <div class="card-head"><h3 class="card-title">Aufmerksamkeit nötig</h3>${info(
+    <div class="card-head"><h3 class="card-title">Handlungsbedarf</h3>${info(
       `Die drei Services mit der niedrigsten Ø-Sternebewertung, nur Services mit mindestens ${MIN_N_RELIABLE} Bewertungen. Skala 0–5 Sterne, wie auf der Seite „${LABEL_SERVICE_VERGLEICH}“.`,
       "Erläuterung zur Auswahl"
     )}</div>

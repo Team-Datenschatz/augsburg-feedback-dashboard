@@ -19,7 +19,7 @@ Die Vorgaben zur Vereinfachung haben Vorrang vor den früheren Anforderungen nac
 | 11 Lob und Kritik getrennt | Zwei nebeneinanderliegende Bereiche (auf schmalen Bildschirmen untereinander) mit großer Überschrift „Lob“ bzw. „Kritik“, Symbol (+ / −), Anzahl und eigener Kopfzeile. Auch ohne Farbe unterscheidbar: Symbol, Text und durchgezogener bzw. gestrichelter Rand. |
 | 12 Einheitliche Filter | Eine gemeinsame Filterleiste (Sterne, Suche) gilt für beide Bereiche gleichzeitig, mit einem gemeinsamen „Filter zurücksetzen“. Der Themenfilter aus „Verbesserungspotenzial“ gilt fachlich nur für Kritik und ist im Chip so gekennzeichnet. |
 | 13 Dienststellen gegliedert | Je Dienststelle ein Abschnitt mit großer grüner Überschrift, Unterstrich, Kennzahlen (Ø, N, Anzahl Services) und Abstand zum nächsten Abschnitt. Die Zuordnung ist unverändert. |
-| 14 Diagramm ersetzt | Waagerechte Balken: Länge = Ø Sterne auf einer gemeinsamen Skala von 0 bis 5 (Achse beschriftet), Wert „4,2 ★“ und „N = …“ an jedem Balken. Bei wenigen Antworten ist der Balken schraffiert und markiert. Dieselbe Darstellung nutzt die Kachel „Aufmerksamkeit nötig“. Ein Klick öffnet die Bewertungsübersicht des Services. |
+| 14 Diagramm ersetzt | Waagerechte Balken: Länge = Ø Sterne auf einer gemeinsamen Skala von 0 bis 5 (Achse beschriftet), Wert „4,2 ★“ und „N = …“ an jedem Balken. Bei wenigen Antworten ist der Balken schraffiert und markiert. Dieselbe Darstellung nutzt die Kachel „Handlungsbedarf“. Ein Klick öffnet die Bewertungsübersicht des Services. |
 
 **Entscheidungen, die bestätigt werden sollten**
 - Name „Bewertungsübersicht“ (Ticket 6, Vorschlag aus dem Ticket übernommen).

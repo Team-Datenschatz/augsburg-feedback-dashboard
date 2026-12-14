@@ -2,13 +2,13 @@
 
 Interaktiver Prototyp eines Dashboards für die Stadt Augsburg. Er wertet den Feedbackfragebogen aus, der nach der Nutzung eines Online-Services angezeigt wird. Ohne eigene Datei arbeitet er mit **fiktiven Beispieldaten**; das Logo dient nur der Demonstration.
 
-Das Dashboard beantwortet auf der Startseite drei Fragen: **Was läuft gut? Wo gibt es Verbesserungspotenzial? Welche Services benötigen Aufmerksamkeit?** Es vergleicht Services, keine Personen.
+Das Dashboard beantwortet auf der Startseite drei Fragen: **Was läuft gut? Wo gibt es Verbesserungspotenzial? Wo besteht Handlungsbedarf?** Es vergleicht Services, keine Personen.
 
 ## Aufbau
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Feste Standardansicht: Gesamtzufriedenheit mit Sterneverteilung, positive Bewertungen, „Anliegen erledigt“, Verlauf; darunter „Das läuft gut“, „Verbesserungspotenzial“, „Aufmerksamkeit nötig“ |
+| Übersicht | Feste Standardansicht: Gesamtzufriedenheit mit Sterneverteilung, positive Bewertungen, „Anliegen erledigt“, Verlauf; darunter „Das läuft gut“, „Verbesserungspotenzial“, „Handlungsbedarf“ |
 | Bewertungsübersicht | Sterne und fünf Detailbewertungen als Säulen. Ein Klick auf Balken oder Säule filtert. Von hier gelangt man zu den Einzelbewertungen (eigene Seite). |
 | Textfeedback | Lob und Kritik nebeneinander mit gemeinsamer Filterleiste (Sterne, Suche) |
 | Services | Ø Sterne je Service als Balken (Skala 0–5), gegliedert nach Dienststellen |
