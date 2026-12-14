@@ -85,7 +85,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('T9: Zugang führt zu „Alle Bewertungen“ mit Filtern', url().includes('#/alle-bewertungen') && url().includes('sterne=5') && url().includes('wert=5'), url());
   const rowStars = await p.$$eval('tbody .stars-exact', (s) => s.map((x) => x.getAttribute('aria-label')));
   check('T9: Liste entspricht den Filtern', rowStars.length > 0 && rowStars.every((l) => l.startsWith('5 von')));
-  check('T9: Anzahl im Zugang stimmt mit Liste überein', btnText.includes(` ${(await p.textContent('.card .card-title')).split(' ')[0]} `), btnText);
+  check('T9: Anzahl im Zugang stimmt mit Liste überein', btnText.includes(` ${(await p.textContent('.card .n-badge-n')).replace('N = ', '')} `), btnText);
   await p.click('.back-link'); await wait();
   check('T9: Rückweg behält Filter', url().includes('#/bewertungen') && url().includes('sterne=5') && url().includes('wert=5'));
   await p.click('.filter-line .btn-link'); await wait();
@@ -283,6 +283,17 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   await go('#/suche?q=Hundesteuer');
   await p.click('.hit:has-text("Hundesteuer")'); await wait(200);
   check('R3-T04: Service-Treffer setzt Filter', url().includes('#/start') && url().includes('service=Hundesteuer anmelden'));
+  // T13: N bei jedem Diagramm und jeder Kennzahl
+  for (const [h, sel] of [['#/start', '.card-hero, .kpi, .card-trend, .insight'], ['#/bewertungen', '.ratings-grid > .card'], ['#/textfeedback', '.text-section'], ['#/services?zeitraum=3m', '.office-section']]) {
+    await go(h);
+    const missing = await p.$$eval(sel, (cards) => cards.filter((c) => !/N = [\d.]+/.test(c.querySelector('.n-badge')?.textContent || '')).length);
+    check(`R3-T13: N am Titel aller Kacheln (${h})`, missing === 0, String(missing));
+  }
+  await go('#/start');
+  const nb = await p.$eval('.card-hero .n-badge', (e) => ({ fs: parseFloat(getComputedStyle(e).fontSize), fw: getComputedStyle(e).fontWeight }));
+  check('R3-T13: N gut lesbar (≥ 13 px, fett)', nb.fs >= 13 && +nb.fw >= 700, JSON.stringify(nb));
+  const nHero = await p.textContent('.card-hero .n-badge');
+  check('R3-T13: N entspricht der Bewertungszahl', (await p.textContent('.card-hero .star-summary')).includes(nHero.replace('N = ', '') + ' Bewertungen'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

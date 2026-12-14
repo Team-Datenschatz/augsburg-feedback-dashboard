@@ -208,6 +208,11 @@ function starsExact(v) {
   return `<span class="stars-exact" role="img" aria-label="${v} von 5 Sternen"><span aria-hidden="true">${"★".repeat(v)}<span class="off">${"★".repeat(5 - v)}</span></span></span>`;
 }
 
+/* Fallzahl gut sichtbar am Titel jeder Grafik und Kennzahl. */
+function nBadge(n, what = "Bewertungen") {
+  return `<span class="n-badge" title="Fallzahl: ${fmtInt(n)} ${esc(what)}"><span class="n-badge-n">N = ${fmtInt(n)}</span></span>`;
+}
+
 function lowNBadge(n) {
   if (n < MIN_N_SHOW) return `<span class="flag flag-none">⚠ zu wenige Antworten</span>`;
   if (n < MIN_N_RELIABLE) return `<span class="flag">⚠ wenige Antworten</span>`;
@@ -318,7 +323,7 @@ function viewStart(st) {
 
     <section class="hero" aria-label="Kennzahlen">
       <article class="card card-hero">
-        <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen")}">Gesamtzufriedenheit</a></h3>${info(
+        <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen")}">Gesamtzufriedenheit</a></h3>${nBadge(d.valid)}${info(
           `„${esc(QUESTION_TEXT.G01Q02)}“<br>${missingNote(d)}`,
           "Erläuterung zur Gesamtzufriedenheit"
         )}</div>
@@ -329,7 +334,7 @@ function viewStart(st) {
 
       <div class="kpi-stack">
         <article class="card kpi kpi-primary">
-          <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen", { sterne: "4,5" })}">Positive Bewertungen</a></h3>${info(
+          <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen", { sterne: "4,5" })}">Positive Bewertungen</a></h3>${nBadge(d.valid)}${info(
             `Anteil der Rückmeldungen mit 4 oder 5 Sternen. Kritische Bewertungen (1–2 Sterne) sehen Sie in der Verteilung links und in der Bewertungsübersicht.<br>${missingNote(d)}`,
             "Erläuterung zu positiven Bewertungen"
           )}</div>
@@ -338,7 +343,7 @@ function viewStart(st) {
           ${deltaHtml(cmp ? cmp.positive : null, "Pp.", st, { reliable: cmp?.reliable })}
         </article>
         <article class="card kpi">
-          <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen", { aussage: "SQ001" })}">Anliegen erledigt</a></h3>${info(
+          <div class="card-head"><h3 class="card-title"><a class="stretched" href="${href("bewertungen", { aussage: "SQ001" })}">Anliegen erledigt</a></h3>${nBadge(success.valid, "Antworten")}${info(
             `„${esc(ITEMS.find((i) => i.code === "SQ001").text)}“<br>Anteil „stimme eher zu“ und „stimme voll und ganz zu“ an ${fmtInt(success.valid)} Antworten auf diese Aussage.`,
             "Erläuterung zu Anliegen erledigt"
           )}</div>
@@ -349,8 +354,8 @@ function viewStart(st) {
       </div>
 
       <article class="card card-trend">
-        <div class="card-head"><h3 class="card-title">Verlauf Ø Sterne</h3>${info(
-          `Ø Sternebewertung je Monat in den 12 Monaten bis Ende des gewählten Zeitraums. Hinterlegt: gewählter Zeitraum. Zahl unter dem Monat: Anzahl Bewertungen. Leerer Punkt: weniger als ${MIN_N_RELIABLE} Bewertungen.`,
+        <div class="card-head"><h3 class="card-title">Verlauf Ø Sterne</h3>${nBadge(trendSeries(st).reduce((a, p) => a + p.n, 0), "Bewertungen in 12 Monaten")}${info(
+          `Ø Sternebewertung je Monat in den 12 Monaten bis Ende des gewählten Zeitraums. Hinterlegt: gewählter Zeitraum. Zahl unter dem Monat: Anzahl Bewertungen. N am Titel: Summe der 12 Monate. Leerer Punkt: weniger als ${MIN_N_RELIABLE} Bewertungen.`,
           "Erläuterung zum Verlauf"
         )}</div>
         ${trendChart(st)}
@@ -371,7 +376,7 @@ function insightGood(st, cur, aspects) {
   const praise = praiseComments(cur);
   const shown = praise.slice(0, 2);
   return `<article class="card insight">
-    <div class="card-head"><h3 class="card-title">Das läuft gut</h3>${info(
+    <div class="card-head"><h3 class="card-title">Das läuft gut</h3>${nBadge(cur.length, "Rückmeldungen")}${info(
       `Kommentare: die neuesten Antworten auf „${esc(QUESTION_TEXT.G01Q05)}“ von Personen, die insgesamt 5 Sterne vergeben haben (${fmtInt(praise.length)} im Filter).<br>Top-Service: höchste Ø-Bewertung unter Services mit mindestens ${MIN_N_RELIABLE} Bewertungen.`,
       "Erläuterung zur Auswahl"
     )}</div>
@@ -396,8 +401,8 @@ function insightImprove(cur, aspects) {
   const t = themeCounts(cur);
   const max = t.list.length ? t.list[0].n : 1;
   return `<article class="card insight">
-    <div class="card-head"><h3 class="card-title">Verbesserungspotenzial</h3>${info(
-      `Themen aus ${fmtInt(t.totalTexts)} Antworten auf „Was war besonders schlecht?“, zugeordnet per Stichwortliste (siehe Daten &amp; Methodik). Mehrfachzuordnung möglich; ${fmtInt(t.unassigned)} Kommentare ohne Thema. Die Häufigkeit zeigt, worüber geschrieben wird – nicht die Ursache von Bewertungen.`,
+    <div class="card-head"><h3 class="card-title">Verbesserungspotenzial</h3>${nBadge(t.totalTexts, "Kritik-Kommentare")}${info(
+      `Themen aus ${fmtInt(t.totalTexts)} Antworten auf „Was war besonders schlecht?“, zugeordnet per Stichwortliste (siehe Daten &amp; Methodik). N = Anzahl Kritik-Kommentare. Mehrfachzuordnung möglich; ${fmtInt(t.unassigned)} Kommentare ohne Thema. Die Häufigkeit zeigt, worüber geschrieben wird – nicht die Ursache von Bewertungen.`,
       "Erläuterung zu den Themen"
     )}</div>
     <dl class="facts">
@@ -431,7 +436,7 @@ function insightAttention(st, cur) {
     body = serviceBars(lowest, { showOffice: st.office === "Alle" });
   }
   return `<article class="card insight">
-    <div class="card-head"><h3 class="card-title">Handlungsbedarf</h3>${info(
+    <div class="card-head"><h3 class="card-title">Handlungsbedarf</h3>${nBadge(starDist(cur).valid)}${info(
       `Die drei Services mit der niedrigsten Ø-Sternebewertung, nur Services mit mindestens ${MIN_N_RELIABLE} Bewertungen. Skala 0–5 Sterne, wie auf der Seite „${LABEL_SERVICE_VERGLEICH}“.`,
       "Erläuterung zur Auswahl"
     )}</div>
@@ -440,9 +445,13 @@ function insightAttention(st, cur) {
   </article>`;
 }
 
-function trendChart(st) {
+function trendSeries(st) {
   const recs = applyFilters(DATA.records, { allowedOffices: allowedOffices(), office: st.office, department: st.department, service: st.service });
-  const series = monthlySeries(recs, st.period.to < DATA.bounds.last ? st.period.to : DATA.bounds.last);
+  return monthlySeries(recs, st.period.to < DATA.bounds.last ? st.period.to : DATA.bounds.last);
+}
+
+function trendChart(st) {
+  const series = trendSeries(st);
   const W = 460;
   const H = 210;
   const padL = 22;
@@ -530,7 +539,7 @@ function viewRatings(st) {
 
     <section class="ratings-grid">
       <article class="card">
-        <div class="card-head"><h3 class="card-title">Gesamtzufriedenheit</h3>${info(
+        <div class="card-head"><h3 class="card-title">Gesamtzufriedenheit</h3>${nBadge(dStars.valid)}${info(
           `„${esc(QUESTION_TEXT.G01Q02)}“<br>${missingNote(dStars)}${f.item ? "<br>Berücksichtigt den Filter der Detailbewertung." : ""}`,
           "Erläuterung zur Gesamtzufriedenheit"
         )}</div>
@@ -564,11 +573,11 @@ function aspectCard(it, d, f, sharedMax) {
     })
     .join("");
   return `<article class="card aspect ${f.focusItem === it.code ? "is-focus" : ""}">
-    <div class="card-head"><h3 class="card-title">${esc(it.label)}</h3>${info(
+    <div class="card-head"><h3 class="card-title">${esc(it.label)}</h3>${nBadge(d.valid, "Antworten")}${info(
       `Aussage: „${esc(it.text)}“<br>Säulen: Ich stimme … zu (gar nicht, eher nicht, teils/teils, eher, voll und ganz).<br>Zustimmung = „eher“ + „voll und ganz“. ${missingNote(d, "Antwort auf diese Aussage")}`,
       `Erläuterung zu ${it.label}`
     )}</div>
-    <p class="aspect-kpi">${d.showable ? `<b>${fmtPct(d.groups.positive.pct)}</b> Zustimmung` : lowNBadge(d.valid)} <span class="muted">· n = ${fmtInt(d.valid)}</span></p>
+    <p class="aspect-kpi">${d.showable ? `<b>${fmtPct(d.groups.positive.pct)}</b> Zustimmung` : lowNBadge(d.valid)}</p>
     <div class="acols" role="group" aria-label="${esc(it.label)}: Verteilung">${cols}</div>
     <p class="acol-caption" aria-hidden="true">Ich stimme … zu</p>
   </article>`;
@@ -712,7 +721,7 @@ function responsesTable(recs, filterRow = "") {
     })
     .join("");
   return `<article class="card">
-    <h3 class="card-title">${fmtInt(recs.length)} Rückmeldungen</h3>
+    <div class="card-head"><h3 class="card-title">Rückmeldungen</h3>${nBadge(recs.length, "Rückmeldungen")}</div>
     <div class="table-wrap">
       <table class="resp-table">
         <thead><tr><th scope="col">Datum</th><th scope="col">Dienststelle</th><th scope="col">Service</th><th scope="col">Bewertung</th><th scope="col">Zustimmung ${info("Anzahl der Aussagen mit „stimme eher zu“ oder „stimme voll und ganz zu“ von allen beantworteten Aussagen.", "Erläuterung zur Spalte Zustimmung")}</th><th scope="col">Kommentar ${info("Vorschau des Kommentars. Zeile anklicken, um den vollständigen Text und die Detailbewertungen zu sehen. <b>+ Lob</b>: Antwort auf „Was hat Ihnen besonders gut gefallen?“, <b>− Kritik</b>: Antwort auf „Was war besonders schlecht?“.", "Erläuterung zur Spalte Kommentar")}</th></tr>${filterRow}</thead>
@@ -777,7 +786,7 @@ function textSection(key, title, symbol, list, field, question, note = "") {
     <header class="text-section-head">
       <span class="text-symbol" aria-hidden="true">${symbol}</span>
       <h3 id="ts-${key}">${title}</h3>
-      <span class="text-count">${fmtInt(list.length)} Kommentare</span>
+      ${nBadge(list.length, "Kommentare")}
       ${info(`Frage: „${esc(question)}“${note ? "<br>" + esc(note) : ""}<br>Jeder Kommentar zeigt die Sternebewertung derselben Rückmeldung.`, `Erläuterung zu ${title}`)}
     </header>
     <div class="comment-list">${
@@ -880,8 +889,8 @@ function viewSearch(st) {
 
   return `${head}
     <p class="filter-line" role="status"><span><b>${fmtInt(total)}</b> Treffer · gesucht in Kommentartexten sowie Namen von Dienststellen, Abteilungen und Services – innerhalb der Filter oben.</span></p>
-    <section class="card"><div class="card-head"><h3 class="card-title">Dienststellen, Abteilungen, Services <span class="n-chip">${meta.length}</span></h3></div>${metaHtml}</section>
-    <section class="card"><div class="card-head"><h3 class="card-title">Kommentare <span class="n-chip">${fmtInt(comments.length)}</span></h3></div>${comHtml}</section>`;
+    <section class="card"><div class="card-head"><h3 class="card-title">Dienststellen, Abteilungen, Services</h3><span class="n-chip">${meta.length} Treffer</span></div>${metaHtml}</section>
+    <section class="card"><div class="card-head"><h3 class="card-title">Kommentare</h3><span class="n-chip">${fmtInt(comments.length)} Treffer</span></div>${comHtml}</section>`;
 }
 
 /* ---------------- Ansicht: Services vergleichen ---------------- */
@@ -905,7 +914,8 @@ function viewServices(st) {
       return `<section class="office-section" aria-labelledby="office-${esc(office)}">
         <header class="office-head">
           <h3 id="office-${esc(office)}">${esc(office)}</h3>
-          <span class="office-sum">${od.showable ? `Ø <b>${fmtMean(od.mean)} ★</b>` : "–"} · N = ${fmtInt(od.valid)} · ${rows.length} Services</span>
+          ${nBadge(od.valid)}
+          <span class="office-sum">${od.showable ? `Ø <b>${fmtMean(od.mean)} ★</b>` : "–"} · ${rows.length} Services</span>
         </header>
         <div class="card">${serviceBars(ordered)}</div>
       </section>`;
