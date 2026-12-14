@@ -63,7 +63,15 @@
           <a class="mobile-logo-link" href="#/start"><img class="mobile-logo" src="img/logo-gruen.png" alt="Stadt Augsburg – zur Übersicht" width="150" height="46" /></a>
           <h1>Bürgerfeedback Online-Services</h1>
         </div>
-        <div class="filters" role="group" aria-label="Globale Filter">
+        <div class="topbar-meta">
+          <div class="updated">
+            Datenstand<br /><strong id="updated-at"></strong>
+          </div>
+          <button class="icon-btn" id="info-btn" title="Hinweise zur Nutzung" aria-label="Hinweise zur Nutzung">i</button>
+        </div>
+      </header>
+      <div class="filterbar">
+        <div class="filters" role="group" aria-label="Filter für alle Seiten">
           <label class="filter">
             <span>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
@@ -86,12 +94,8 @@
             <select id="filter-service"></select>
           </label>
           <button type="button" class="btn-link reset-filters" id="reset-filters" hidden>Filter zurücksetzen</button>
-          <div class="updated">
-            Datenstand<br /><strong id="updated-at"></strong>
-          </div>
-          <button class="icon-btn" id="info-btn" title="Hinweise zur Nutzung" aria-label="Hinweise zur Nutzung">i</button>
         </div>
-      </header>
+      </div>
 
       <main id="view-root" tabindex="-1"></main>
 

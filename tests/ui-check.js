@@ -183,6 +183,14 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('R3-T03: Alle Spaltenfilter zurücksetzen', !/spalte_|kommentar=|von=|bis=|sterne=/.test(url()) && (await p.$$eval('tbody .resp-row', (r) => r.length)) === n0, url());
   await go('#/alle-bewertungen?dienststelle=Standesamt');
   check('R3-T03: Spaltenfilter innerhalb der globalen Filter', (await p.isDisabled('#cf-office')) && (await p.$$eval('#cf-service option', (o) => o.length)) === 4);
+  // T06: Filterleiste hervorgehoben + sticky
+  await go('#/alle-bewertungen?dienststelle=Standesamt');
+  await p.evaluate(() => window.scrollTo(0, 1500)); await wait(100);
+  const fb = await p.$eval('.filterbar', (e) => e.getBoundingClientRect().top);
+  check('R3-T06: Filterleiste bleibt beim Scrollen sichtbar', Math.abs(fb) < 2 && (await p.isVisible('#filter-office')), String(fb));
+  const sty = await p.$eval('#filter-office', (e) => { const c = getComputedStyle(e); return { fs: parseFloat(c.fontSize), bw: parseFloat(c.borderTopWidth) }; });
+  check('R3-T06: Größere Schrift und dicke Umrandung', sty.fs >= 15 && sty.bw >= 2, JSON.stringify(sty));
+  check('R3-T06: Aktiver Filter auch ohne Farbe erkennbar', (await p.$eval('#filter-office', (e) => getComputedStyle(e.closest('.filter').querySelector('span'), '::after').content)).includes('aktiv'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

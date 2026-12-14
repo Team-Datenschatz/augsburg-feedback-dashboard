@@ -942,21 +942,21 @@ function renderFilters(st) {
   const role = currentRole();
   const period = $("#filter-period");
   period.innerHTML = DATA.periods.map((p) => `<option value="${p.id}" ${p.id === st.period.id ? "selected" : ""}>${esc(p.label)}</option>`).join("");
-  period.classList.toggle("is-set", st.period.id !== DATA.periods[0].id);
+  period.closest(".filter").classList.toggle("is-set", st.period.id !== DATA.periods[0].id);
 
   const offices = allowedOffices();
   const officeSel = $("#filter-office");
   officeSel.innerHTML = (role.offices ? [] : [`<option value="Alle">Alle Dienststellen</option>`]).concat(offices.map((o) => `<option ${o === st.office ? "selected" : ""}>${esc(o)}</option>`)).join("");
   officeSel.disabled = !!role.offices;
   officeSel.title = role.offices ? "Durch die Demo-Rolle festgelegt" : "";
-  officeSel.classList.toggle("is-set", st.office !== "Alle" && !role.offices);
+  officeSel.closest(".filter").classList.toggle("is-set", st.office !== "Alle" && !role.offices);
 
   const groups = CATALOG.filter((c) => (st.office === "Alle" ? offices.includes(c.office) : c.office === st.office));
   const svcSel = $("#filter-service");
   svcSel.innerHTML =
     `<option value="Alle">Alle Services</option>` +
     groups.map((g) => `<optgroup label="${esc(g.office)}">${g.services.map((s) => `<option ${s === st.service ? "selected" : ""}>${esc(s)}</option>`).join("")}</optgroup>`).join("");
-  svcSel.classList.toggle("is-set", st.service !== "Alle");
+  svcSel.closest(".filter").classList.toggle("is-set", st.service !== "Alle");
 
   $("#reset-filters").hidden = isDefaultGlobal(st);
   $("#updated-at").textContent = DATA.lastUpdated;
