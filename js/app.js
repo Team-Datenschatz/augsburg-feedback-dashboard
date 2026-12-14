@@ -18,6 +18,7 @@ const VIEWS = {
   start: "Übersicht",
   bewertungen: "Bewertungsübersicht",
   "alle-bewertungen": "Alle Bewertungen",
+  suche: "Suche",
   textfeedback: "Textfeedback",
   services: LABEL_SERVICE_VERGLEICH,
   daten: "Daten & Methodik",
@@ -42,7 +43,7 @@ const DATA = {
 };
 
 const ui = {
-  textSearch: "",
+  searchPage: 1,
   tablePage: 1,
   textPages: { lob: 1, kritik: 1 },
   lastFocus: null,
@@ -735,7 +736,7 @@ function viewTexts(st) {
   const base = baseFilter(st, st.period);
   const f = textFilters(st.params);
   const themeLabel = f.theme === "ohne" ? "ohne Thema" : f.theme ? THEMES.find((t) => t.id === f.theme).label : "";
-  const active = f.stars.length || f.theme || ui.textSearch.trim();
+  const active = f.stars.length || f.theme;
   return `
     ${pageHead(st, "Textfeedback", base.length)}
     <section class="text-filters" aria-label="Filter für Lob und Kritik">
@@ -745,9 +746,6 @@ function viewTexts(st) {
           .map((v) => `<button type="button" class="chip" data-action="toggle-star" data-star="${v}" aria-pressed="${f.stars.includes(String(v))}">${v} ★</button>`)
           .join("")}
       </fieldset>
-      <label class="search-label"><span>Suche</span>
-        <input type="search" class="search" id="text-search" value="${esc(ui.textSearch)}" placeholder="Stichwort" />
-      </label>
       <div class="filter-line text-filter-line" role="status">
         ${f.theme ? `<span class="fchip">Thema: ${esc(themeLabel)} <small>(nur Kritik)</small> <button type="button" data-action="clear-local" data-keys="thema" aria-label="Themenfilter entfernen">×</button></span>` : ""}
         ${active ? `<button type="button" class="btn-link" data-action="reset-text">Filter zurücksetzen</button>` : ""}
@@ -757,8 +755,7 @@ function viewTexts(st) {
 }
 
 function textColumns(base, f) {
-  const q = ui.textSearch.trim().toLowerCase();
-  const common = (r, field) => r[field] && (!f.stars.length || f.stars.includes(String(r.stars))) && (!q || r[field].toLowerCase().includes(q));
+  const common = (r, field) => r[field] && (!f.stars.length || f.stars.includes(String(r.stars)));
   const lob = base.filter((r) => common(r, "textPositive")).sort((a, b) => b.date - a.date);
   let kritik = base.filter((r) => common(r, "textNegative"));
   if (f.theme) {
@@ -797,6 +794,94 @@ function textSection(key, title, symbol, list, field, question, note = "") {
     }</div>
     ${shown.length < list.length ? `<p class="more"><button type="button" class="btn secondary" data-action="more-text" data-key="${key}">Weitere anzeigen (${fmtInt(shown.length)} von ${fmtInt(list.length)})</button></p>` : ""}
   </section>`;
+}
+
+/* ---------------- Ansicht: Suche ---------------- */
+
+const SEARCH_PAGE_SIZE = 20;
+
+/* Markiert den Suchbegriff (Groß-/Kleinschreibung egal) im bereits escapten Text. */
+function highlight(text, q) {
+  const t = String(text);
+  const i = t.toLowerCase().indexOf(q);
+  if (i < 0) return esc(t);
+  return `${esc(t.slice(0, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length))}`;
+}
+
+/* Ausschnitt rund um den Treffer, damit lange Kommentare kurz bleiben. */
+function snippet(text, q, radius = 70) {
+  const i = text.toLowerCase().indexOf(q);
+  const from = Math.max(0, i - radius);
+  const to = Math.min(text.length, i + q.length + radius);
+  return `${from > 0 ? "… " : ""}${highlight(text.slice(from, to), q)}${to < text.length ? " …" : ""}`;
+}
+
+/* Globale Suche über Kommentartexte (Lob/Kritik), Service-, Dienststellen- und Abteilungsnamen.
+   Es gelten die globalen Filter und die Rolle; jeder Treffer nennt seine Quelle. */
+function viewSearch(st) {
+  const raw = (st.params.q || "").trim();
+  const q = raw.toLowerCase();
+  const base = baseFilter(st, st.period);
+  const head = pageHead(st, raw ? `Suche: „${raw}“` : "Suche", base.length);
+  if (q.length < 2) return `${head}<p class="empty">Bitte mindestens zwei Zeichen in das Suchfeld oben eingeben.</p>`;
+
+  const nameHit = (name) => name.toLowerCase().includes(q);
+  const count = (pred) => fmtInt(base.filter(pred).length);
+  const linkOut = (extra) => href("start", { dienststelle: "", abteilung: "", service: "", ...extra });
+  const scopeOffices = st.office !== "Alle" ? [st.office] : allowedOffices();
+  const meta = [
+    ...scopeOffices.filter(nameHit).map((o) => ({ src: "Dienststelle", name: o, n: count((r) => r.office === o), link: linkOut({ dienststelle: o }) })),
+    ...allowedDepartments(st.office)
+      .filter((d) => st.department === "Alle" || d === st.department)
+      .filter(nameHit)
+      .map((d) => ({ src: "Abteilung (simuliert)", name: d, sub: DEPARTMENT_TO_OFFICE[d], n: count((r) => r.department === d), link: linkOut({ abteilung: d }) })),
+    ...scopeServices(st)
+      .filter((sv) => st.service === "Alle" || sv === st.service)
+      .filter(nameHit)
+      .map((sv) => ({ src: "Service", name: sv, sub: SERVICE_TO_OFFICE[sv], n: count((r) => r.service === sv), link: linkOut({ service: sv }) })),
+  ];
+  const comments = [];
+  base.forEach((r) => {
+    ["lob", "kritik"].forEach((k) => {
+      const txt = r[TEXT_KIND[k].field];
+      if (txt && txt.toLowerCase().includes(q)) comments.push({ r, k, txt });
+    });
+  });
+  comments.sort((a, b) => b.r.date - a.r.date);
+  const shown = comments.slice(0, ui.searchPage * SEARCH_PAGE_SIZE);
+  const total = meta.length + comments.length;
+
+  const metaHtml = meta.length
+    ? `<ul class="hit-list">${meta
+        .map(
+          (m) => `<li><a class="hit" href="${m.link}">
+            <span class="hit-src">Treffer in: ${esc(m.src)}</span>
+            <span class="hit-name">${highlight(m.name, q)}${m.sub ? ` <small class="muted">· ${esc(m.sub)}</small>` : ""}</span>
+            <span class="hit-n">N = ${m.n} <small>im Zeitraum</small></span>
+          </a></li>`
+        )
+        .join("")}</ul>`
+    : `<p class="empty">Keine Dienststelle, Abteilung oder kein Service mit diesem Namen.</p>`;
+  const comHtml = shown.length
+    ? `<ul class="hit-list">${shown
+        .map(
+          ({ r, k, txt }) => `<li><button type="button" class="hit hit-comment cpv-${k}" data-action="detail" data-id="${esc(r.id)}">
+            <span class="hit-src">Treffer in: Kommentar ${kindTag(k)}</span>
+            <span class="hit-text">${snippet(txt, q)}</span>
+            <span class="meta">${starsExact(r.stars)} · ${esc(r.service)} · ${esc(r.office)} · ${fmtDate(r.date)}</span>
+          </button></li>`
+        )
+        .join("")}</ul>${
+        shown.length < comments.length
+          ? `<p class="more"><button type="button" class="btn secondary" data-action="more-search">Weitere anzeigen (${fmtInt(shown.length)} von ${fmtInt(comments.length)})</button></p>`
+          : ""
+      }`
+    : `<p class="empty">Keine Kommentare mit diesem Begriff.</p>`;
+
+  return `${head}
+    <p class="filter-line" role="status"><span><b>${fmtInt(total)}</b> Treffer · gesucht in Kommentartexten sowie Namen von Dienststellen, Abteilungen und Services – innerhalb der Filter oben.</span></p>
+    <section class="card"><div class="card-head"><h3 class="card-title">Dienststellen, Abteilungen, Services <span class="n-chip">${meta.length}</span></h3></div>${metaHtml}</section>
+    <section class="card"><div class="card-head"><h3 class="card-title">Kommentare <span class="n-chip">${fmtInt(comments.length)}</span></h3></div>${comHtml}</section>`;
 }
 
 /* ---------------- Ansicht: Services vergleichen ---------------- */
@@ -1051,8 +1136,9 @@ function render() {
   if (viewKey !== lastViewKey) {
     ui.tablePage = 1;
     ui.textPages = { lob: 1, kritik: 1 };
+    ui.searchPage = 1;
   }
-  if (st.view !== lastView) ui.textSearch = "";
+  $("#global-search").value = st.view === "suche" ? st.params.q || "" : "";
   lastViewKey = viewKey;
   lastView = st.view;
   infoSeq = 0;
@@ -1069,7 +1155,7 @@ function render() {
   });
   $(".brand a").href = href("start");
   $(".mobile-logo-link").href = href("start");
-  const views = { start: viewStart, bewertungen: viewRatings, "alle-bewertungen": viewSingle, textfeedback: viewTexts, services: viewServices, daten: viewData };
+  const views = { start: viewStart, bewertungen: viewRatings, "alle-bewertungen": viewSingle, suche: viewSearch, textfeedback: viewTexts, services: viewServices, daten: viewData };
   const root = $("#view-root");
   try {
     root.innerHTML = views[st.view](st);
@@ -1242,9 +1328,10 @@ function bind() {
     } else if (a === "clear-local") {
       updateParams(Object.fromEntries(el.dataset.keys.split(",").map((k) => [k, ""])));
     } else if (a === "reset-text") {
-      ui.textSearch = "";
-      if (params.sterne || params.thema) updateParams({ sterne: "", thema: "" });
-      else render();
+      updateParams({ sterne: "", thema: "" });
+    } else if (a === "more-search") {
+      ui.searchPage += 1;
+      render();
     } else if (a === "more-rows") {
       ui.tablePage += 1;
       render();
@@ -1287,11 +1374,12 @@ function bind() {
     }
   });
 
-  document.addEventListener("input", (e) => {
-    if (e.target.id !== "text-search") return;
-    ui.textSearch = e.target.value;
-    ui.textPages = { lob: 1, kritik: 1 };
-    rerenderTexts();
+  // Globale Suche (Kopfzeile): Enter öffnet die Trefferseite, globale Filter bleiben erhalten.
+  $("#global-search-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = $("#global-search").value.trim();
+    if (!q) return;
+    location.hash = href("suche", { q });
   });
 
   $("#info-btn").addEventListener("click", () =>
@@ -1339,17 +1427,11 @@ function bind() {
   });
 }
 
-/* Nur die Kommentarspalten neu zeichnen (Fokus im Suchfeld bleibt erhalten). */
+/* Nur die Kommentarspalten neu zeichnen (Position und Fokus bleiben erhalten). */
 function rerenderTexts() {
   const st = getState();
-  const base = baseFilter(st, st.period);
-  const f = textFilters(st.params);
   infoSeq = 1000;
-  $("#text-results").innerHTML = textColumns(base, f);
-  const active = f.stars.length || f.theme || ui.textSearch.trim();
-  const line = $(".text-filter-line");
-  if (line && !line.querySelector('[data-action="reset-text"]') && active) line.insertAdjacentHTML("beforeend", `<button type="button" class="btn-link" data-action="reset-text">Filter zurücksetzen</button>`);
-  if (line && !active) line.querySelector('[data-action="reset-text"]')?.remove();
+  $("#text-results").innerHTML = textColumns(baseFilter(st, st.period), textFilters(st.params));
 }
 
 bind();

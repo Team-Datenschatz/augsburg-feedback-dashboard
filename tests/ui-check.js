@@ -115,11 +115,10 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   const lobStars = await p.$$eval('.text-lob .comment .stars-exact', (s) => s.map((x) => x.getAttribute('aria-label')));
   const kritikStars = await p.$$eval('.text-kritik .comment .stars-exact', (s) => s.map((x) => x.getAttribute('aria-label')));
   check('T12: Sterne-Filter wirkt gleich auf Lob und Kritik', lobStars.length > 0 && kritikStars.length > 0 && [...lobStars, ...kritikStars].every((l) => l.startsWith('3 von')));
-  await p.fill('#text-search', 'Upload'); await wait(100);
-  check('T12: Suche behält Fokus', await p.evaluate(() => document.activeElement.id === 'text-search'));
   check('T12: Zurücksetzen sichtbar', await p.isVisible('[data-action="reset-text"]'));
   await p.click('[data-action="reset-text"]'); await wait();
-  check('T12: Filter zurückgesetzt', !url().includes('sterne') && (await p.inputValue('#text-search')) === '');
+  check('T12: Filter zurückgesetzt', !url().includes('sterne'));
+  check('R3-T04: Keine zweite, lokale Suche im Textfeedback', (await p.$$('#view-root input[type="search"]')).length === 0);
   check('T5: Kommentar zeigt zugehörige Sterne', (await p.$$('.comment .stars-exact')).length > 0);
   await p.focus('.text-kritik .comment'); await p.keyboard.press('Enter'); await wait();
   const modal = await p.textContent('#modal-body');
@@ -263,6 +262,27 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   await p.selectOption('#demo-role', 'admin'); await wait(250);
   check('R3-T10: Admin sieht Daten/Methodik', await p.isVisible('.nav-item[data-view="daten"]'));
   await p.selectOption('#demo-role', 'zentral'); await wait(200);
+  // T04: Globale Suche
+  await go('#/alle-bewertungen?zeitraum=3m');
+  check('R3-T04: Suchfeld global im Kopfbereich', await p.isVisible('.topbar #global-search'));
+  await p.fill('#global-search', 'kfz'); await p.keyboard.press('Enter'); await wait(250);
+  check('R3-T04: Trefferseite, globale Filter bleiben', url().includes('#/suche') && url().includes('q=kfz') && url().includes('zeitraum=3m'));
+  const srcs = await p.$$eval('.hit-src', (h) => h.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  check('R3-T04: Treffer in Dienststellen-Namen mit Quelle', srcs.includes('Treffer in: Dienststelle'), srcs.join('|'));
+  await p.fill('#global-search', 'zulass'); await p.keyboard.press('Enter'); await wait(250);
+  const srcs2 = await p.$$eval('.hit-src', (h) => h.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  check('R3-T04: Treffer in Service-Namen mit Quelle', srcs2.includes('Treffer in: Service') && srcs2.includes('Treffer in: Abteilung (simuliert)'), srcs2.join('|'));
+  await p.fill('#global-search', 'hochladen'); await p.keyboard.press('Enter'); await wait(250);
+  const srcs3 = await p.$$eval('.hit-src', (h) => h.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  check('R3-T04: Treffer in Kommentartext mit Quelle (Lob/Kritik)', srcs3.length > 0 && srcs3.every((x) => /^Treffer in: Kommentar [+−] (Lob|Kritik)$/.test(x)) && (await p.$$('.hit-text mark')).length > 0, srcs3.slice(0, 3).join('|'));
+  await p.click('.hit-comment'); await wait(150);
+  check('R3-T04: Kommentar-Treffer öffnet Rückmeldung', await p.isVisible('#modal'));
+  await p.keyboard.press('Escape');
+  await go('#/suche?q=Standesamt&dienststelle=Bürgeramt');
+  check('R3-T04: Suche respektiert globale Filter', (await p.$$('.hit-src')).length === 0);
+  await go('#/suche?q=Hundesteuer');
+  await p.click('.hit:has-text("Hundesteuer")'); await wait(200);
+  check('R3-T04: Service-Treffer setzt Filter', url().includes('#/start') && url().includes('service=Hundesteuer anmelden'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

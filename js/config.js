@@ -298,7 +298,8 @@ function periodOptions(type, bounds) {
       const w = isoWeek(d);
       const from = isoWeekStart(w.year, w.week);
       const to = addDays(from, 6);
-      const span = from.getMonth() === to.getMonth() ? `${from.getDate()}.–${dm(to)}` : `${dm(from)}–${dm(to)}`;
+      const short = (d) => `${d.getDate()}.${d.getMonth() + 1}.`;
+      const span = from.getMonth() === to.getMonth() ? `${from.getDate()}.–${short(to)}` : `${short(from)}–${short(to)}`;
       out.push({ id: weekId(w), label: `KW ${w.week} / ${w.year} · ${span}` });
     }
   } else if (type === "monat") {
