@@ -12,7 +12,7 @@ const src = ["config.js", "data.js", "metrics.js"]
 const ctx = vm.createContext({ console });
 const M = vm.runInContext(
   src +
-    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, parsePeriodId, periodOptions, switchPeriodType, defaultPeriodId, isoWeek, isoWeekStart, PERIOD_TYPES, DATA_START, SAMPLE_RECORDS, DEPARTMENTS_MOCK, SERVICE_TO_DEPARTMENT, ALL_SERVICES, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
+    "\n;({ largestRemainder, distribution, applyFilters, starDist, itemDist, compareDist, serviceTable, themeCounts, matchThemes, praiseComments, monthlySeries, normalizeRow, parseScaleValue, importCsv, parsePeriodId, periodOptions, switchPeriodType, defaultPeriodId, isoWeek, isoWeekStart, PERIOD_TYPES, DATA_START, SAMPLE_RECORDS, ROLES, ROLE_TYPES, roleCanSee, DEPARTMENTS_MOCK, SERVICE_TO_DEPARTMENT, ALL_SERVICES, ITEMS, STAR_SCALE, AGREE_SCALE, CATALOG, SERVICE_TO_OFFICE, DATA_END, MIN_N_SHOW })",
   ctx
 );
 
@@ -196,4 +196,14 @@ test("Abteilungen (simuliert): jeder Service genau einer Abteilung derselben Die
   assert.equal(r.department, "Steueramt");
   const filtered = M.applyFilters(M.SAMPLE_RECORDS, { department: "Stadtkasse" });
   assert.ok(filtered.length > 0 && filtered.every((x) => x.service === "SEPA-Lastschriftmandat erteilen"));
+});
+
+test("Rollen zentral definiert: Daten & Methodik nur für Admin und Zentral", () => {
+  assert.equal(JSON.stringify(Object.keys(M.ROLE_TYPES)), JSON.stringify(["admin", "zentral", "dienststelle", "abteilung"]));
+  for (const r of M.ROLES) {
+    assert.equal(M.roleCanSee(r, "daten"), r.type === "admin" || r.type === "zentral", r.id);
+    assert.ok(M.roleCanSee(r, "start"), r.id);
+    if (r.type === "abteilung") assert.ok(r.office && r.department, r.id);
+    if (r.type === "dienststelle") assert.ok(r.office && !r.department, r.id);
+  }
 });

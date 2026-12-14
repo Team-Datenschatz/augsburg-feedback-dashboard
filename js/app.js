@@ -100,17 +100,21 @@ function href(view, extra = {}) {
 }
 
 function currentRole() {
-  const id = localStorage.getItem(ROLE_KEY) || "zentral";
-  return DEMO_ROLES.find((r) => r.id === id) || DEMO_ROLES[0];
+  const id = localStorage.getItem(ROLE_KEY) || DEFAULT_ROLE_ID;
+  return ROLES.find((r) => r.id === id) || ROLES.find((r) => r.id === DEFAULT_ROLE_ID);
 }
 function allowedOffices() {
-  return currentRole().offices || OFFICES;
+  const role = currentRole();
+  return role.office ? [role.office] : OFFICES;
 }
 function allowedDepartments(office) {
+  const role = currentRole();
   const offices = office && office !== "Alle" ? [office] : allowedOffices();
-  return DEPARTMENTS_MOCK.filter((d) => offices.includes(d.office)).map((d) => d.name);
+  return DEPARTMENTS_MOCK.filter((d) => offices.includes(d.office) && (!role.department || d.name === role.department)).map((d) => d.name);
 }
 function allowedServices(office, department) {
+  const role = currentRole();
+  department = role.department || department;
   const offices = office && office !== "Alle" ? [office] : allowedOffices();
   return CATALOG.filter((c) => offices.includes(c.office))
     .flatMap((c) => c.services)
@@ -118,6 +122,12 @@ function allowedServices(office, department) {
 }
 /* Services im aktuellen Filterbereich (Dienststelle + Abteilung). */
 const scopeServices = (st) => allowedServices(st.office, st.department);
+
+function roleDescription(role) {
+  if (role.type === "abteilung") return `Rolle „${role.label}“ (simuliert): nur Services dieser Abteilung; Dienststelle und Abteilung gesperrt; ohne „Daten & Methodik“.`;
+  if (role.type === "dienststelle") return `Rolle „${role.label}“: nur Services dieser Dienststelle; Dienststelle gesperrt; ohne „Daten & Methodik“.`;
+  return `Rolle „${role.label}“: alle Dienststellen und „Daten & Methodik“.`;
+}
 
 /* Prüft globale Filter und korrigiert widersprüchliche Kombinationen. */
 function sanitizeGlobals(params) {
@@ -128,12 +138,13 @@ function sanitizeGlobals(params) {
     out.zeitraum = defaultPeriodId(DATA.bounds);
   }
   const role = currentRole();
-  if (role.offices) {
-    out.dienststelle = role.offices[0];
+  if (role.office) {
+    out.dienststelle = role.office;
   } else if (out.dienststelle && out.dienststelle !== "Alle" && !OFFICES.includes(out.dienststelle)) {
     notes.push(`Dienststelle „${out.dienststelle}“ ist unbekannt – Filter zurückgesetzt.`);
     delete out.dienststelle;
   }
+  if (role.department) out.abteilung = role.department;
   if (out.abteilung && out.abteilung !== "Alle" && !allowedDepartments(out.dienststelle).includes(out.abteilung)) {
     const owner = DEPARTMENT_TO_OFFICE[out.abteilung];
     notes.push(owner ? `Abteilung „${out.abteilung}“ zurückgesetzt: Sie gehört zur Dienststelle „${owner}“.` : `Abteilung „${out.abteilung}“ ist unbekannt – Filter zurückgesetzt.`);
@@ -156,7 +167,12 @@ function sanitizeGlobals(params) {
 }
 
 function getState() {
-  const { view, params } = parseHash();
+  let { view, params } = parseHash();
+  if (!roleCanSee(currentRole(), view)) {
+    toast(`Der Bereich „${VIEWS[view]}“ ist für die simulierte Rolle „${currentRole().label}“ nicht freigegeben.`);
+    view = "start";
+    history.replaceState(null, "", buildHash(view, params));
+  }
   const { params: p, notes } = sanitizeGlobals(params);
   if (GLOBAL_KEYS.some((k) => (p[k] || "") !== (params[k] || ""))) history.replaceState(null, "", buildHash(view, p));
   notes.forEach(toast);
@@ -175,7 +191,7 @@ function baseFilter(st, range) {
 }
 
 function isDefaultGlobal(st) {
-  return st.period.id === defaultPeriodId(DATA.bounds) && (st.office === "Alle" || !!currentRole().offices) && st.department === "Alle" && st.service === "Alle";
+  return st.period.id === defaultPeriodId(DATA.bounds) && (st.office === "Alle" || !!currentRole().office) && (st.department === "Alle" || !!currentRole().department) && st.service === "Alle";
 }
 
 /* ---------------- Bausteine ---------------- */
@@ -987,10 +1003,11 @@ function renderFilters(st) {
 
   const offices = allowedOffices();
   const officeSel = $("#filter-office");
-  officeSel.innerHTML = (role.offices ? [] : [`<option value="Alle">Alle Dienststellen</option>`]).concat(offices.map((o) => `<option ${o === st.office ? "selected" : ""}>${esc(o)}</option>`)).join("");
-  officeSel.disabled = !!role.offices;
-  officeSel.title = role.offices ? "Durch die Demo-Rolle festgelegt" : "";
-  officeSel.closest(".filter").classList.toggle("is-set", st.office !== "Alle" && !role.offices);
+  officeSel.innerHTML = (role.office ? [] : [`<option value="Alle">Alle Dienststellen</option>`]).concat(offices.map((o) => `<option ${o === st.office ? "selected" : ""}>${esc(o)}</option>`)).join("");
+  officeSel.disabled = !!role.office;
+  officeSel.title = role.office ? "Durch die simulierte Rolle festgelegt" : "";
+  officeSel.closest(".filter").classList.toggle("is-set", st.office !== "Alle" && !role.office);
+  officeSel.closest(".filter").classList.toggle("is-locked", !!role.office);
 
   const scopeOffices = st.office === "Alle" ? offices : [st.office];
   const depSel = $("#filter-department");
@@ -999,7 +1016,10 @@ function renderFilters(st) {
   depSel.innerHTML =
     `<option value="Alle">Alle Abteilungen</option>` +
     (depGroups.length === 1 ? depGroups[0][1].map(depOpt).join("") : depGroups.map(([o, d]) => `<optgroup label="${esc(o)}">${d.map(depOpt).join("")}</optgroup>`).join(""));
-  depSel.closest(".filter").classList.toggle("is-set", st.department !== "Alle");
+  depSel.disabled = !!role.department;
+  depSel.title = role.department ? "Durch die simulierte Rolle festgelegt" : "";
+  depSel.closest(".filter").classList.toggle("is-set", st.department !== "Alle" && !role.department);
+  depSel.closest(".filter").classList.toggle("is-locked", !!role.department);
 
   const groups = CATALOG.filter((c) => scopeOffices.includes(c.office));
   const svcSel = $("#filter-service");
@@ -1014,7 +1034,10 @@ function renderFilters(st) {
 
   $("#reset-filters").hidden = isDefaultGlobal(st);
   $("#updated-at").textContent = DATA.lastUpdated;
-  $("#demo-role").innerHTML = DEMO_ROLES.map((r) => `<option value="${esc(r.id)}" ${r.id === role.id ? "selected" : ""}>${esc(r.label)}</option>`).join("");
+  const roleGroups = [["Übergreifend", ["admin", "zentral"]], ["Dienststelle", ["dienststelle"]], ["Abteilung (simuliert)", ["abteilung"]]];
+  $("#demo-role").innerHTML = roleGroups
+    .map(([label, types]) => `<optgroup label="${esc(label)}">${ROLES.filter((r) => types.includes(r.type)).map((r) => `<option value="${esc(r.id)}" ${r.id === role.id ? "selected" : ""}>${esc(r.label)}</option>`).join("")}</optgroup>`)
+    .join("");
 }
 
 /* ---------------- Rendern ---------------- */
@@ -1042,6 +1065,7 @@ function render() {
     else a.removeAttribute("aria-current");
     a.href = href(a.dataset.view);
     a.querySelector("span").textContent = NAV_LABELS[a.dataset.view];
+    a.hidden = !roleCanSee(currentRole(), a.dataset.view);
   });
   $(".brand a").href = href("start");
   $(".mobile-logo-link").href = href("start");
@@ -1174,14 +1198,13 @@ function bind() {
   $("#demo-role").addEventListener("change", (e) => {
     localStorage.setItem(ROLE_KEY, e.target.value);
     const role = currentRole();
-    toast(role.offices ? `Demo-Rolle: nur Daten der Dienststelle „${role.offices[0]}“.` : "Demo-Rolle: zentrale Gesamtansicht.");
+    toast(roleDescription(role));
     const { view, params } = parseHash();
-    const next = { ...params };
-    if (!role.offices) delete next.dienststelle;
+    // Filter auf Organisationsebene neu setzen (Sperren ergeben sich aus der Rolle).
+    const next = { ...params, dienststelle: "", abteilung: "", service: "" };
     location.hash = buildHash(view, next);
     render();
   });
-
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-action]");
     if (!el || el.tagName === "SELECT") {
@@ -1276,13 +1299,13 @@ function bind() {
       "Hinweise zum Dashboard",
       `<ul class="help-list">
         <li><b>Zweck:</b> Rückmeldungen zu Online-Services auswerten, um Services zu verbessern und Gutes sichtbar zu machen. Es werden Services bewertet, keine Personen.</li>
-        <li><b>Filter oben</b> (Zeitraum, Dienststelle, Service) gelten auf allen Seiten.</li>
+        <li><b>Filter oben</b> (Zeitraum, Dienststelle, Abteilung, Service) gelten auf allen Seiten.</li>
         <li><b>Bewertungsübersicht:</b> Sterne und Zustimmung zu fünf Aussagen. Ein Klick auf einen Balken oder eine Säule filtert nach dieser Antwort.</li>
         <li><b>Textfeedback:</b> offene Kommentare, getrennt nach Lob und Kritik.</li>
         <li><b>i-Symbole</b> öffnen kurze Erläuterungen. Das Logo führt zur Übersicht.</li>
-        <li><b>Demo-Rolle</b> (Seitenleiste) simuliert Zugriffsrechte einer Dienststelle – keine echte Anmeldung.</li>
+        <li><b>Rolle simulieren</b> (Seitenleiste) – keine echte Anmeldung: <i>Admin</i> und <i>Zentral</i> sehen alles; <i>Dienststelle</i> sieht nur eigene Services (Dienststelle gesperrt); <i>Abteilung</i> (simuliert) eine Ebene tiefer. „Daten &amp; Methodik“ nur für Admin und Zentral.</li>
       </ul>
-      <p><a href="#/daten">Definitionen und Methodik</a></p>`
+      ${roleCanSee(currentRole(), "daten") ? `<p><a href="#/daten">Definitionen und Methodik</a></p>` : ""}`
     )
   );
   $("#modal-close").addEventListener("click", closeModal);

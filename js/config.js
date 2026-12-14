@@ -325,8 +325,30 @@ function switchPeriodType(type, current, bounds) {
   return `${isoDate(from)}..${isoDate(end)}`;
 }
 
-/* ---------- Demo-Rollen (simulieren Berechtigungen, keine echte Anmeldung) ---------- */
-const DEMO_ROLES = [
-  { id: "zentral", label: "Zentrale Gesamtansicht (alle Dienststellen)", offices: null },
-  ...OFFICES.map((o) => ({ id: `ds-${o}`, label: `Dienststelle: ${o}`, offices: [o] })),
+/* ---------- Rollen (zentral definiert, nur „Rolle simulieren“) ----------
+   Simuliert Zugriffsrechte – KEINE echte Anmeldung und keine echte Rechteprüfung.
+   Regeln je Rollentyp:
+   - admin, zentral: sehen alle Dienststellen und den Bereich „Daten & Methodik“.
+   - dienststelle: sieht nur Services der eigenen Dienststelle; Dienststellen-Filter vorbelegt und gesperrt;
+     kein Zugriff auf „Daten & Methodik“ (Menü und Route).
+   - abteilung (simuliert): wie dienststelle, eine Ebene tiefer; Dienststelle und Abteilung vorbelegt und gesperrt.
+   TODO(Klärung): Fachlicher Unterschied zwischen Admin und Zentral ist offen – beide haben vorerst dieselben Rechte.
+   TODO(Klärung): Berechtigungen je Abteilung sind fachlich offen; Abteilungen sind Mock-Daten. */
+const ROLE_TYPES = {
+  admin: { label: "Admin", views: "alle", lock: [] },
+  zentral: { label: "Zentral", views: "alle", lock: [] },
+  dienststelle: { label: "Dienststelle", views: ["start", "bewertungen", "alle-bewertungen", "textfeedback", "services", "suche"], lock: ["dienststelle"] },
+  abteilung: { label: "Abteilung (simuliert)", views: ["start", "bewertungen", "alle-bewertungen", "textfeedback", "services", "suche"], lock: ["dienststelle", "abteilung"] },
+};
+const ROLES = [
+  { id: "admin", type: "admin", label: "Admin", office: null, department: null },
+  { id: "zentral", type: "zentral", label: "Zentral (alle Dienststellen)", office: null, department: null },
+  ...OFFICES.map((o) => ({ id: `ds-${o}`, type: "dienststelle", label: `Dienststelle: ${o}`, office: o, department: null })),
+  ...DEPARTMENTS_MOCK.map((d) => ({ id: `ab-${d.name}`, type: "abteilung", label: `Abteilung: ${d.name} (${d.office})`, office: d.office, department: d.name })),
 ];
+const DEFAULT_ROLE_ID = "zentral";
+
+function roleCanSee(role, view) {
+  const v = ROLE_TYPES[role.type].views;
+  return v === "alle" || v.includes(view);
+}

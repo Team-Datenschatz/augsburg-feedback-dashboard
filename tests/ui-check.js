@@ -240,6 +240,29 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('R3-T09: Service setzt Abteilung und Dienststelle', url().includes('abteilung=Kennzeichenvergabe') && url().includes('dienststelle=Kfz-Zulassungsstelle'));
   await go('#/start?dienststelle=Standesamt&abteilung=Zulassung');
   check('R3-T09: Widersprüchliche URL korrigiert', !url().includes('abteilung=Zulassung'));
+  // T10: Rollenkonzept
+  await go('#/start');
+  const roleTypes = await p.$$eval('#demo-role optgroup', (g) => g.map((x) => x.label));
+  check('R3-T10: Rollen Admin, Zentral, Dienststelle, Abteilung (simuliert)', roleTypes.join('|') === 'Übergreifend|Dienststelle|Abteilung (simuliert)' && (await p.$$eval('#demo-role option', (o) => o.map((x) => x.value))).includes('admin'));
+  await p.selectOption('#demo-role', 'ds-Ordnungsamt'); await wait(250);
+  check('R3-T10: Dienststelle vorbelegt und gesperrt', (await p.isDisabled('#filter-office')) && (await p.inputValue('#filter-office')) === 'Ordnungsamt');
+  const svcR = await p.$$eval('#filter-service option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'));
+  check('R3-T10: Dienststelle sieht nur eigene Services', svcR.join() === 'Bewohnerparkausweis beantragen,Gewerbe anmelden', svcR.join());
+  check('R3-T10: Daten/Methodik im Menü ausgeblendet', await p.isHidden('.nav-item[data-view="daten"]'));
+  await go('#/daten');
+  check('R3-T10: Daten/Methodik-Route gesperrt', url().includes('#/start'));
+  await go('#/alle-bewertungen?dienststelle=Standesamt');
+  const offR = await p.$$eval('tbody .resp-row td:nth-child(2)', (c) => [...new Set(c.map((x) => x.textContent.trim()))]);
+  check('R3-T10: Fremde Dienststelle per URL nicht sichtbar', offR.join() === 'Ordnungsamt', offR.join());
+  await p.selectOption('#demo-role', 'ab-Zulassung'); await wait(250);
+  check('R3-T10: Abteilung: Dienststelle und Abteilung gesperrt', (await p.isDisabled('#filter-office')) && (await p.isDisabled('#filter-department')) && (await p.inputValue('#filter-department')) === 'Zulassung');
+  const svcA = await p.$$eval('#filter-service option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'));
+  check('R3-T10: Abteilung sieht nur eigene Services', svcA.join() === 'Fahrzeug zulassen,Fahrzeug außer Betrieb setzen', svcA.join());
+  await go('#/services');
+  check('R3-T10: Servicevergleich nur eigene Services', (await p.$$('.svc-bar')).length === 2);
+  await p.selectOption('#demo-role', 'admin'); await wait(250);
+  check('R3-T10: Admin sieht Daten/Methodik', await p.isVisible('.nav-item[data-view="daten"]'));
+  await p.selectOption('#demo-role', 'zentral'); await wait(200);
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv
@@ -248,7 +271,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('Logo führt zur Übersicht', url().includes('#/start'));
   await p.selectOption('#demo-role', 'ds-Standesamt'); await wait(200);
   check('Demo-Rolle sperrt Dienststelle', (await p.isDisabled('#filter-office')) && (await p.inputValue('#filter-office')) === 'Standesamt');
-  await p.selectOption('#demo-role', 'zentral'); await wait();
+  await p.selectOption('#demo-role', 'zentral'); await wait(200);
   await go('#/start');
   const seen = new Set();
   for (let i = 0; i < 14; i++) { await p.keyboard.press('Tab'); seen.add(await p.evaluate(() => document.activeElement.id || document.activeElement.className)); }
