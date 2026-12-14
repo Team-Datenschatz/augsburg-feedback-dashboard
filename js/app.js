@@ -10,14 +10,20 @@
    - Die Demo-Rolle simuliert Zugriffsrechte, getrennt von Ansichtsfiltern.
    ===================================================================== */
 
+/* Bezeichnung des Servicevergleichs an einer Stelle (Menü, Seitentitel, Links).
+   Alternative laut Nutzerfeedback: „Vergleich Services“. */
+const LABEL_SERVICE_VERGLEICH = "Services vergleichen";
+
 const VIEWS = {
   start: "Übersicht",
   bewertungen: "Bewertungsübersicht",
   einzelbewertungen: "Einzelbewertungen",
   textfeedback: "Textfeedback",
-  services: "Services",
+  services: LABEL_SERVICE_VERGLEICH,
   daten: "Daten & Methodik",
 };
+/* Menübeschriftungen = Seitentitel; weiches Trennzeichen nur für die schmale Mobilnavigation. */
+const NAV_LABELS = { ...VIEWS, bewertungen: "Bewertungs\u00ADübersicht" };
 const VIEW_ALIASES = { rueckmeldungen: "einzelbewertungen" };
 const GLOBAL_KEYS = ["zeitraum", "dienststelle", "service"];
 const ROLE_KEY = "afd.demoRolle.v1";
@@ -387,11 +393,11 @@ function insightAttention(st, cur) {
   }
   return `<article class="card insight">
     <div class="card-head"><h3 class="card-title">Aufmerksamkeit nötig</h3>${info(
-      `Die drei Services mit der niedrigsten Ø-Sternebewertung, nur Services mit mindestens ${MIN_N_RELIABLE} Bewertungen. Skala 0–5 Sterne, wie auf der Seite „Services“.`,
+      `Die drei Services mit der niedrigsten Ø-Sternebewertung, nur Services mit mindestens ${MIN_N_RELIABLE} Bewertungen. Skala 0–5 Sterne, wie auf der Seite „${LABEL_SERVICE_VERGLEICH}“.`,
       "Erläuterung zur Auswahl"
     )}</div>
     ${body}
-    <a class="more-link" href="${href("services")}">Alle Services vergleichen →</a>
+    <a class="more-link" href="${href("services")}">Zu „${LABEL_SERVICE_VERGLEICH}“ →</a>
   </article>`;
 }
 
@@ -650,7 +656,7 @@ function textSection(key, title, symbol, list, field, question, note = "") {
   </section>`;
 }
 
-/* ---------------- Ansicht: Services ---------------- */
+/* ---------------- Ansicht: Services vergleichen ---------------- */
 
 function viewServices(st) {
   const base = applyFilters(DATA.records, { allowedOffices: allowedOffices(), range: st.period, office: st.office });
@@ -679,7 +685,7 @@ function viewServices(st) {
     .join("");
   const all = starDist(base);
   return `
-    ${pageHead({ ...st, service: "Alle" }, "Services", base.length, {
+    ${pageHead({ ...st, service: "Alle" }, LABEL_SERVICE_VERGLEICH, base.length, {
       actions: `<label class="sort-label">Sortierung
         <select data-action="svc-sort">
           <option value="asc" ${sort === "asc" ? "selected" : ""}>Niedrigste Ø zuerst</option>
@@ -876,6 +882,7 @@ function render() {
     if (active) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
     a.href = href(a.dataset.view);
+    a.querySelector("span").textContent = NAV_LABELS[a.dataset.view];
   });
   $(".brand a").href = href("start");
   $(".mobile-logo-link").href = href("start");
