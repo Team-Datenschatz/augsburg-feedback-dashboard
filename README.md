@@ -8,18 +8,25 @@ Das Dashboard beantwortet auf der Startseite drei Fragen: **Was läuft gut? Wo g
 
 | Bereich | Inhalt |
 | --- | --- |
-| Übersicht | Feste Standardansicht: Gesamtzufriedenheit mit Sterneverteilung, positive Bewertungen, „Anliegen erledigt“, Verlauf; darunter „Das läuft gut“, „Verbesserungspotenzial“, „Handlungsbedarf“ |
-| Bewertungsübersicht | Sterne und fünf Detailbewertungen als Säulen. Ein Klick auf Balken oder Säule filtert. Von hier gelangt man mit der Auswahl zu „Alle Bewertungen“. |
-| Textfeedback | Lob und Kritik nebeneinander mit gemeinsamer Filterleiste (Sterne, Suche) |
-| Services | Ø Sterne je Service als Balken (Skala 0–5), gegliedert nach Dienststellen |
-| Daten & Methodik | Datenquelle, Definitionen, Zuordnungen, CSV-Import und -Export |
+| Filterleiste (oben, bleibt beim Scrollen sichtbar) | Zeitraum zweistufig (Woche, Monat, Jahr, Letzte 3 Monate, Freier Zeitraum), Dienststelle, Abteilung (simuliert), Online-Service – miteinander verknüpft. Daneben die globale Suche. |
+| Übersicht | Gesamtzufriedenheit mit Sterneverteilung, positive Bewertungen, „Anliegen erledigt“, Verlauf; darunter „Das läuft gut“, „Verbesserungspotenzial“, „Handlungsbedarf“. Export als PDF. |
+| Bewertungsübersicht | Sterne und fünf Detailbewertungen als Säulen. Ein Klick auf Balken oder Säule filtert; die Auswahl lässt sich in „Alle Bewertungen“ öffnen. |
+| Alle Bewertungen | Tabelle aller Rückmeldungen mit Spaltenfiltern und aufklappbarer Kommentar-Vorschau (Lob/Kritik) |
+| Textfeedback | Lob und Kritik nebeneinander mit gemeinsamer Filterleiste (Sterne, Thema) |
+| Services vergleichen | Ø Sterne je Service als Balken (Skala 0–5), gegliedert nach Dienststellen |
+| Suche | Treffer in Kommentaren sowie Namen von Dienststellen, Abteilungen und Services, jeweils mit Quelle |
+| Daten & Methodik | Datenquelle, Definitionen, Zuordnungen, CSV-Import und -Export (nur Rollen Admin und Zentral) |
+
+Jede Grafik und Kennzahl zeigt ihre Fallzahl („N = …“) und lässt sich als PNG oder PDF exportieren.
 
 Technik: statisches HTML/CSS/JavaScript ohne Build-Schritt.
 
-- `js/config.js`: Fragebogen-Schema, Skalen, Service-Katalog, Themen, Zeiträume
+- `js/config.js`: Fragebogen-Schema, Skalen, Service-Katalog, Abteilungen (Mock), Zeiträume, Rollen, Themen
 - `js/data.js`: Beispieldaten im Exportformat, Normalisierung, CSV-Import
 - `js/metrics.js`: Berechnungen
+- `js/export.js`: Export als PNG/PDF
 - `js/app.js`: Oberfläche
+- `vendor/html2canvas/`: html2canvas 1.4.1 (MIT-Lizenz) für den Bildexport, wird erst beim ersten Export geladen
 
 ## Lokal starten
 

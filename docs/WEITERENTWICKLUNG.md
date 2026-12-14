@@ -1,5 +1,76 @@
 # Weiterentwicklung: Bürgerfeedback-Dashboard
 
+## Runde 3: Tickets aus der dritten Feedbackrunde (Stand 14.12.2026)
+
+Leitprinzip: Übersichtlichkeit und einfache Verständlichkeit haben Vorrang; keine Änderung soll die Oberfläche unnötig voller machen. Umgesetzt in der Reihenfolge T11, T12, T14 → T01, T02, T03 → T06, T07, T08, T09 → T10 → T04 → T13 → T05, ein Commit pro Ticket.
+
+| Ticket | Umsetzung | So prüfen |
+| --- | --- | --- |
+| T01 „Alle Bewertungen“ | Eigener Menüpunkt und eigene Route `#/alle-bewertungen`. Die alten Adressen leiten weiter, die globalen Filter gelten. | Menüpunkt anklicken, oben eine Dienststelle wählen. |
+| T02 Kommentar-Spalte | Spalte „Kommentar“ mit einzeiliger Vorschau. Ein Klick in die Zeile (oder Enter) klappt den vollen Text und die Detailbewertungen auf. Lob hat einen durchgezogenen grünen Rand und „+ Lob“, Kritik einen gestrichelten roten Rand und „− Kritik“. | Zeile anklicken; Darstellung in Graustufen ansehen. |
+| T03 Spaltenfilter | Filterzeile unter den Spaltenköpfen: Datum von/bis, Dienststelle, Service, Bewertung, Kommentar (mit Lob / mit Kritik / ohne). Die Filter wirken zusätzlich zu den globalen Filtern und bieten nur Werte innerhalb dieser an. Aktive Filter erscheinen als Chips, einzeln oder gesamt zurücksetzbar. Ein Enddatum vor dem Startdatum wird abgewiesen. | Service wählen (die Dienststelle wird mitgesetzt), dann Chips entfernen. |
+| T04 Globale Suche | Suchfeld in der Kopfzeile; Enter öffnet `#/suche`. Durchsucht werden Kommentartexte sowie Namen von Dienststellen, Abteilungen und Services, jeweils mit „Treffer in: …“. Globale Filter und Rolle gelten. Die frühere Suche im Textfeedback entfällt. | „kfz“, „zulass“, „hochladen“ suchen. |
+| T05 Export | Download-Symbol an jeder Grafik/Kennzahl mit „Als PNG“ / „Als PDF“, auf der Übersicht zusätzlich „Übersicht als PDF“. Jede Datei enthält Titel, Zeitraum, Dienststelle, Abteilung, Service, weitere Seitenfilter, Rolle, N und Exportdatum. Der Inhalt ist die Bildschirmansicht. | Mit Filtern exportieren, Datei öffnen. |
+| T06 Filterleiste | Eigenes Band unter dem Titel: größere Schrift, 2-px-Rahmen, kräftige Unterkante, sticky. Aktive Filter sind grün hinterlegt und tragen die Marke „✓ aktiv“; gesperrte Filter zeigen „gesperrt (Rolle)“. | Lange Seite scrollen, Filter setzen. |
+| T07 Zeitraum | Zweistufig: Art (Woche, Monat, Jahr, Letzte 3 Monate, Freier Zeitraum), dann der konkrete Zeitraum. Woche ist eine ISO-KW („KW 44 / 2026“). Der freie Zeitraum hat Datumsfelder mit Prüfung Ende ≥ Start. Quartal und Halbjahr sind vollständig entfernt; alte Adressen fallen mit Hinweis auf den Standard zurück (letzter vollständiger Monat). Der Vergleich erfolgt mit dem Zeitraum gleicher Art davor. Die Daten sind tagesgenau (minutengenauer `submitdate`). | Art wechseln, freien Zeitraum rückwärts eingeben. |
+| T08 Service ↔ Dienststelle | Ein Service setzt die Dienststelle (und die Abteilung). Eine Dienststelle begrenzt die Service-Liste; nicht passende Auswahlen werden mit Hinweis aufgehoben, auch bei Aufruf über eine Adresse. | Service wählen, dann „Alle Dienststellen“. |
+| T09 Abteilung (simuliert) | Filter zwischen Dienststelle und Service mit derselben Verknüpfung. Die Abteilungen sind Mock-Daten, gekennzeichnet als „simuliert“; ein Hinweis steht hinter einem i und in „Daten & Methodik“. | Abteilung wählen und prüfen, welche Dienststelle und Service-Liste folgen. |
+| T10 Rollen | Eine zentrale Definition (`ROLE_TYPES`, `ROLES` in `config.js`): Admin, Zentral, Dienststelle, Abteilung (simuliert). Dienststelle: Filter vorbelegt und gesperrt, nur eigene Services. Abteilung: eine Ebene tiefer. „Daten & Methodik“ sehen nur Admin und Zentral; der Menüpunkt ist für andere ausgeblendet und die Route leitet zur Übersicht. | Rollen in der Seitenleiste durchschalten, `#/daten` aufrufen. |
+| T11 Services vergleichen | Menü, Seitentitel und Links lesen die Konstante `LABEL_SERVICE_VERGLEICH`. | Menü ansehen. |
+| T12 Handlungsbedarf | Überall umbenannt (Kachel, Info-Texte, Links, Doku, Export). Eine Volltextsuche nach der alten Bezeichnung findet nichts mehr. | Volltextsuche im Repo nach dem alten Label. |
+| T13 Fallzahl N | Einheitliches „N = …“ am Titel jeder Grafik und Kennzahl, auch im Export. | Alle Seiten ansehen. |
+| T14 Stadtkämmerei | Im Katalog mit zwei fiktiven Services und Beispieldaten. Schreibweise „Stadtkämmerei“ bestätigt. | Dienststellenfilter öffnen. |
+
+Nebenbei behoben:
+- Bei geringer Fallzahl zeigte die Sternegrafik zu viele volle Sterne (Breite der Grafik).
+- Filterwechsel auf derselben Seite springen nicht mehr nach oben und behalten den Fokus.
+
+### Neue Abhängigkeit
+- **html2canvas 1.4.1** (MIT, `vendor/html2canvas/`)
+  - Ohne sie lässt sich die Bildschirmansicht nicht zuverlässig als Bild erzeugen.
+  - Die Datei liegt im Repo statt auf einem fremden Server und wird erst beim ersten Export geladen.
+- PDF-Dateien entstehen ohne weitere Bibliothek: Das JPEG wird auf A4 eingebettet.
+
+### Klärungsbedarf (`TODO(Klärung)` im Code)
+1. **Abteilungen:** Die echte Organisationsstruktur fehlt (Abteilungen je Dienststelle, Zuordnung der Services); Liste `DEPARTMENTS_MOCK` in `js/config.js`.
+2. **Rechte je Abteilung** sind fachlich offen. Sie sind nur über „Rolle simulieren“ abgebildet, ohne echte Rechteprüfung.
+3. **Admin und Zentral:** Der fachliche Unterschied ist offen. Beide haben vorerst dieselben Rechte.
+4. **Teiljahr:** Bei einem Teiljahr (z. B. 2026, Daten bis Oktober) wird mit dem ganzen Vorjahr verglichen. Soll stattdessen mit denselben Monaten des Vorjahres verglichen werden?
+
+### Getroffene Annahmen (abgestimmt bzw. zu bestätigen)
+- **Standardzeitraum** ist der letzte vollständige Monat. „Letzte 3 Monate“ bleibt wählbar (abgestimmt).
+- **Jahr** = Kalenderjahr. Teiljahre sind gekennzeichnet, z. B. „Daten 01.01.–31.10.2026“ (abgestimmt).
+- **Freier Zeitraum:** Verglichen wird mit gleich vielen Tagen direkt davor.
+- **Woche:** Wochen am Rand des Datenbestands, z. B. KW 44/2026 bis 01.11., werden ohne Kennzeichnung angezeigt. Fallzahlen je Woche sind klein; der Hinweis auf wenige Antworten greift.
+- **Sticky:** Die Filterleiste ist auf Desktop und Tablet sticky, auf dem Smartphone nicht. Der Schwerpunkt liegt auf Desktop (abgestimmt).
+- **Suche:** Die globale Suche ersetzt die Suche im Textfeedback (abgestimmt). Namens-Treffer führen zur Übersicht mit gesetztem Filter.
+- **Daten & Methodik** ist für Dienststellen- und Abteilungsrollen ausgeblendet; damit ist auch der CSV-Import dort nicht erreichbar (abgestimmt).
+- **Abteilungen:** Ein Service gehört genau zu einer Abteilung, eine Abteilung genau zu einer Dienststelle.
+- **„Übersicht als PDF“** gibt es nur auf der Übersicht. Die anderen Seiten exportieren je Grafik.
+- **Spaltenfilter:** Ist die Dienststelle global gewählt, ist der Spaltenfilter „Dienststelle“ gesperrt.
+
+### Ergebnis der Prüfungen (Runde 3)
+- Syntaxprüfung aller Skripte (`node --check`): fehlerfrei. Einen Build oder Linter gibt es im Projekt nicht.
+- **Unit-Tests** (`node --test tests/*.test.js`): 19/19 bestanden. Neu sind:
+  - ISO-Kalenderwochen, Zeitraumarten ohne Quartal, freier Zeitraum mit Prüfung, Auswahllisten,
+  - Stadtkämmerei, Abteilungs-Zuordnung, Rollenregeln.
+- **Browser-Prüfung** (`node tests/ui-check.js`): 133/133 bestanden. Neu sind die Prüfungen „R3-T01“ bis „R3-T14“. Weiter gelten:
+  - die Übersicht ist bei 1440×900 ohne Scrollen sichtbar,
+  - kein horizontales Scrollen auf Smartphone und Tablet,
+  - keine JS-Fehler.
+- **Exporte** sind als Datei geprüft:
+  - PNG-Signatur, PDF lesbar (A4, `pdfinfo`),
+  - Kopfzeile mit Filtern, N und Datum,
+  - Sichtprüfung des Bildes.
+
+### Für den nächsten Nutzertest
+- Wird der Menüpunkt „Alle Bewertungen“ ohne Hinweis gefunden? Ist das Aufklappen der Kommentare verständlich?
+- Wird die Zeitraumauswahl in zwei Stufen ohne Erklärung bedient, auch der freie Zeitraum?
+- Fällt die Filterleiste jetzt auf? Ist „✓ aktiv“ verständlich, und wirken die gesperrten Filter bei Rollen nachvollziehbar?
+- Wird die Suche oben gefunden? Ist „Treffer in: …“ hilfreich?
+- Reicht das Download-Symbol, um den Export zu finden? Enthält die Datei alles, was für Berichte gebraucht wird?
+- Ist „N = …“ jetzt deutlich genug, ohne zu stören?
+
 ## Runde 2: Vereinfachung (Stand 23.11.2026)
 
 Die Vorgaben zur Vereinfachung haben Vorrang vor den früheren Anforderungen nach Anpassungs- und Interaktionsmöglichkeiten. An den Berechnungen (`js/metrics.js`) hat sich nichts geändert.
