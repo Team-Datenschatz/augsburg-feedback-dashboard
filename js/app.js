@@ -135,6 +135,8 @@ function sanitizeGlobals(params) {
     );
     delete out.service;
   }
+  // Verknüpfung: Ein gewählter Service bestimmt seine Dienststelle.
+  if (out.service && out.service !== "Alle" && (!out.dienststelle || out.dienststelle === "Alle")) out.dienststelle = SERVICE_TO_OFFICE[out.service];
   return { params: out, notes };
 }
 
@@ -1103,13 +1105,17 @@ function bind() {
     const { params } = parseHash();
     const office = e.target.value;
     const changes = { dienststelle: office };
-    if (params.service && office !== "Alle" && SERVICE_TO_OFFICE[params.service] !== office) {
+    if (params.service && SERVICE_TO_OFFICE[params.service] !== office) {
       changes.service = "";
-      toast(`Service „${params.service}“ zurückgesetzt, weil er nicht zur Dienststelle „${office}“ gehört.`);
+      toast(office === "Alle" ? `Service „${params.service}“ zurückgesetzt.` : `Service „${params.service}“ zurückgesetzt, weil er nicht zur Dienststelle „${office}“ gehört.`);
     }
     updateParams(changes);
   });
-  $("#filter-service").addEventListener("change", (e) => updateParams({ service: e.target.value }));
+  // Service gewählt → zugehörige Dienststelle wird automatisch gesetzt.
+  $("#filter-service").addEventListener("change", (e) => {
+    const service = e.target.value;
+    updateParams(service === "Alle" ? { service } : { service, dienststelle: SERVICE_TO_OFFICE[service] });
+  });
   $("#reset-filters").addEventListener("click", () => {
     const { view, params } = parseHash();
     const local = Object.fromEntries(Object.entries(params).filter(([k]) => !GLOBAL_KEYS.includes(k)));

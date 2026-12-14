@@ -209,6 +209,16 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('R3-T07: Alter Quartals-Parameter fällt auf Standard zurück', url().includes('zeitraum=2026-10'));
   await go('#/start?zeitraum=3m');
   check('R3-T07: „Letzte 3 Monate“ weiter wählbar', (await p.inputValue('#filter-period-type')) === '3m' && (await p.isVisible('#period-hint')));
+  // T08: Service ↔ Dienststelle verknüpft
+  await go('#/start');
+  await p.selectOption('#filter-service', 'Hundesteuer anmelden'); await wait(200);
+  check('R3-T08: Service setzt Dienststelle automatisch', (await p.inputValue('#filter-office')) === 'Stadtkämmerei' && url().includes('dienststelle=Stadtkämmerei'));
+  const svcList = await p.$$eval('#filter-service option', (o) => o.map((x) => x.value).filter((v) => v !== 'Alle'));
+  check('R3-T08: Service-Liste zeigt nur Services der Dienststelle', svcList.join() === 'Hundesteuer anmelden,SEPA-Lastschriftmandat erteilen', svcList.join());
+  await p.selectOption('#filter-office', 'Alle'); await wait(200);
+  check('R3-T08: „Alle Dienststellen“ hebt den Service auf (kein Widerspruch)', !url().includes('service=') && !url().includes('dienststelle='));
+  await go('#/start?service=Gewerbe%20anmelden');
+  check('R3-T08: URL nur mit Service ergänzt die Dienststelle', url().includes('dienststelle=Ordnungsamt'));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv
