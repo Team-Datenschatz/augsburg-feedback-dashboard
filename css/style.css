@@ -249,6 +249,31 @@ table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 th, td { padding: 9px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 th { color: var(--green); font-size: 12.5px; }
 
+/* Alle Bewertungen: Kommentar-Vorschau, aufklappbare Zeilen */
+.resp-row { cursor: pointer; }
+.resp-row:hover td { background: #f7faf7; }
+.resp-row.is-open td { background: var(--green-soft); border-bottom-color: transparent; }
+.c-comment { width: 42%; max-width: 0; }
+.row-toggle { display: flex; align-items: flex-start; gap: 8px; width: 100%; border: 0; background: none; padding: 0; text-align: left; font: inherit; color: inherit; }
+.cpv-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cpv { display: flex; align-items: center; gap: 6px; min-width: 0; padding-left: 7px; border-left: 4px solid; }
+.cpv-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cpv-lob { border-left-color: #5fa673; border-left-style: solid; }
+.cpv-kritik { border-left-color: #c4645a; border-left-style: dashed; }
+.kind-tag { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 0 6px; white-space: nowrap; }
+.kind-lob { background: var(--green-soft); color: var(--green); }
+.kind-kritik { background: #fbf0ee; color: #8a1f19; }
+.chev { flex: none; color: var(--green); transition: transform .15s; }
+.resp-row.is-open .chev { transform: rotate(180deg); }
+.resp-detail td { background: var(--green-soft); padding: 4px 12px 14px; }
+.resp-detail-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+.cfull { background: #fff; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; border-left-width: 4px; }
+.cfull p { margin: 4px 0 0; font-size: 14px; line-height: 1.4; }
+.resp-detail h4 { margin: 0 0 6px; font-size: 13px; color: var(--green); }
+.aspect-list { list-style: none; margin: 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
+.aspect-list li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid #dcebe0; padding-bottom: 2px; }
+.aspect-list b { font-weight: 600; text-align: right; }
+
 /* ---------- Textfeedback ---------- */
 .text-filters { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .search-label { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -334,6 +359,7 @@ th { color: var(--green); font-size: 12.5px; }
   .mobile-logo { display: block; height: 36px; width: auto; margin-bottom: 6px; }
   .topbar { flex-direction: column; align-items: flex-start; }
   .text-columns { grid-template-columns: 1fr; }
+  .resp-detail-grid { grid-template-columns: 1fr; }
 }
 
 /* ---------- Smartphone ---------- */

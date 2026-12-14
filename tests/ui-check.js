@@ -149,6 +149,17 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   await p.click('.nav-item[data-view="alle-bewertungen"]'); await wait();
   check('R3-T01: Menüpunkt „Alle Bewertungen“ mit eigener Route', url().includes('#/alle-bewertungen') && (await p.textContent('.page-title')).trim() === 'Alle Bewertungen');
   check('R3-T01: Globale Filter gelten dort', url().includes('dienststelle=Standesamt') && (await p.$$eval('tbody tr', (r) => r.length)) > 0);
+  const ths = await p.$$eval('.resp-table thead th', (t) => t.map((x) => x.innerText.replace(/\s*i$/, '').trim()));
+  check('R3-T02: Spalte „Kommentar“ statt „Lob/Kritik“', ths.includes('Kommentar') && !ths.some((t) => t.includes('Lob/Kritik')) && (await p.$$('.btn-mini[data-action="detail"]')).length === 0, ths.join('|'));
+  const rowSel = '.resp-row:has(.cpv)';
+  const prevH = await p.$eval(rowSel + ' .cpv-text', (e) => e.getBoundingClientRect().height);
+  check('R3-T02: Vorschau einzeilig', prevH < 26, String(prevH));
+  check('R3-T02: Lob/Kritik mit Symbol und Wort, nicht nur Farbe', /^[+−]\s(Lob|Kritik)$/.test((await p.textContent(rowSel + ' .kind-tag')).trim()), await p.textContent(rowSel + ' .kind-tag'));
+  await p.click(rowSel + ' td:first-child'); await wait(80);
+  const detId = await p.getAttribute(rowSel + ' .row-toggle', 'aria-controls');
+  check('R3-T02: Klick in die Zeile klappt Kommentar aus', (await p.isVisible('#' + detId)) && (await p.getAttribute(rowSel + ' .row-toggle', 'aria-expanded')) === 'true');
+  await p.focus(rowSel + ' .row-toggle'); await p.keyboard.press('Enter'); await wait(80);
+  check('R3-T02: Zuklappen per Tastatur', await p.isHidden('#' + detId));
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

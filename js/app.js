@@ -550,6 +550,16 @@ function viewSingle(st) {
     ${responsesTable(recs)}`;
 }
 
+/* Lob/Kritik-Kennzeichnung: Farbe + Symbol + Wort (nicht nur über Farbe unterscheidbar). */
+const TEXT_KIND = {
+  lob: { label: "Lob", symbol: "+", field: "textPositive" },
+  kritik: { label: "Kritik", symbol: "−", field: "textNegative" },
+};
+function kindTag(key) {
+  const k = TEXT_KIND[key];
+  return `<span class="kind-tag kind-${key}"><span aria-hidden="true">${k.symbol}</span> ${k.label}</span>`;
+}
+
 function responsesTable(recs) {
   const sorted = [...recs].sort((a, b) => b.date - a.date);
   const shown = sorted.slice(0, ui.tablePage * PAGE_SIZE);
@@ -557,22 +567,36 @@ function responsesTable(recs) {
     .map((r) => {
       const answered = ITEMS.filter((i) => r.items[i.code] != null);
       const agree = answered.filter((i) => r.items[i.code] >= 4).length;
-      const texts = [r.textPositive ? "Lob" : "", r.textNegative ? "Kritik" : ""].filter(Boolean);
-      return `<tr>
+      const kinds = ["lob", "kritik"].filter((k) => r[TEXT_KIND[k].field]);
+      const preview = kinds.length
+        ? kinds.map((k) => `<span class="cpv cpv-${k}">${kindTag(k)}<span class="cpv-text">${esc(r[TEXT_KIND[k].field])}</span></span>`).join("")
+        : `<span class="muted">Kein Kommentar</span>`;
+      const full = kinds.length
+        ? kinds.map((k) => `<div class="cfull cpv-${k}">${kindTag(k)}<p>${esc(r[TEXT_KIND[k].field])}</p></div>`).join("")
+        : `<p class="muted">Kein Kommentar (nicht beantwortet oder Frage nicht angezeigt).</p>`;
+      const aspects = ITEMS.map((it) => {
+        const v = r.items[it.code];
+        return `<li><span>${esc(it.label)}</span> <b>${v == null ? `<span class="muted">keine Angabe</span>` : esc(AGREE_SCALE.labels[v])}</b></li>`;
+      }).join("");
+      return `<tr class="resp-row" data-action="toggle-row" data-id="${esc(r.id)}">
         <td>${fmtDate(r.date)}</td>
-        <td>${esc(r.service || "–")}<br><small class="muted">${esc(r.office)}</small></td>
+        <td>${esc(r.office)}</td>
+        <td>${esc(r.service || "–")}</td>
         <td>${starsExact(r.stars)}</td>
         <td>${answered.length ? `${agree} von ${answered.length}` : "–"}</td>
-        <td>${texts.length ? texts.join(" + ") : `<span class="muted">–</span>`}</td>
-        <td><button type="button" class="btn-mini" data-action="detail" data-id="${esc(r.id)}" aria-label="Rückmeldung vom ${fmtDate(r.date)} öffnen">Details</button></td>
-      </tr>`;
+        <td class="c-comment"><button type="button" class="row-toggle" aria-expanded="false" aria-controls="rd-${esc(r.id)}" aria-label="Rückmeldung vom ${fmtDate(r.date)} ${kinds.length ? "mit " + kinds.map((k) => TEXT_KIND[k].label).join(" und ") : "ohne Kommentar"} – aufklappen">
+          <span class="cpv-wrap">${preview}</span><span class="chev" aria-hidden="true">▾</span></button></td>
+      </tr>
+      <tr class="resp-detail" id="rd-${esc(r.id)}" hidden><td colspan="6">
+        <div class="resp-detail-grid"><div>${full}</div><div><h4>Detailbewertungen</h4><ul class="aspect-list">${aspects}</ul></div></div>
+      </td></tr>`;
     })
     .join("");
   return `<article class="card">
     <h3 class="card-title">${fmtInt(recs.length)} Rückmeldungen</h3>
     <div class="table-wrap">
-      <table>
-        <thead><tr><th scope="col">Datum</th><th scope="col">Service</th><th scope="col">Sterne</th><th scope="col">Zustimmung ${info("Anzahl der Aussagen mit „stimme eher zu“ oder „stimme voll und ganz zu“ von allen beantworteten Aussagen.", "Erläuterung zur Spalte Zustimmung")}</th><th scope="col">Kommentar</th><th scope="col"><span class="sr-only">Aktion</span></th></tr></thead>
+      <table class="resp-table">
+        <thead><tr><th scope="col">Datum</th><th scope="col">Dienststelle</th><th scope="col">Service</th><th scope="col">Bewertung</th><th scope="col">Zustimmung ${info("Anzahl der Aussagen mit „stimme eher zu“ oder „stimme voll und ganz zu“ von allen beantworteten Aussagen.", "Erläuterung zur Spalte Zustimmung")}</th><th scope="col">Kommentar ${info("Vorschau des Kommentars. Zeile anklicken, um den vollständigen Text und die Detailbewertungen zu sehen. <b>+ Lob</b>: Antwort auf „Was hat Ihnen besonders gut gefallen?“, <b>− Kritik</b>: Antwort auf „Was war besonders schlecht?“.", "Erläuterung zur Spalte Kommentar")}</th></tr></thead>
         <tbody>${rows || `<tr><td colspan="6" class="empty">Keine Rückmeldungen für diese Auswahl.</td></tr>`}</tbody>
       </table>
     </div>
@@ -1003,6 +1027,14 @@ function bind() {
     }
     closeInfos();
     if (a === "detail") openDetail(el.dataset.id);
+    else if (a === "toggle-row") {
+      const btn = el.querySelector(".row-toggle");
+      const open = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", String(!open));
+      btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(open ? "zuklappen" : "aufklappen", open ? "aufklappen" : "zuklappen"));
+      el.classList.toggle("is-open", !open);
+      document.getElementById(btn.getAttribute("aria-controls")).hidden = open;
+    }
     else if (a === "toggle-star") {
       const cur = params.sterne ? params.sterne.split(",") : [];
       const s = el.dataset.star;
