@@ -132,7 +132,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   // Ticket 13/14: Services
   await go('#/services');
   const officeH = await p.$$eval('.office-head h3', (h) => h.map((x) => parseFloat(getComputedStyle(x).fontSize)));
-  check('T13: Dienststellen als hervorgehobene Abschnitte', officeH.length === 5 && officeH.every((s) => s >= 20));
+  check('T13: Dienststellen als hervorgehobene Abschnitte', officeH.length === 6 && officeH.every((s) => s >= 20));
   check('T14: Kein Punkt-/Liniendiagramm mehr', (await p.$$('.dot, .dot-track, .ref-line')).length === 0);
   const svcOk = await p.$$eval('.svc-bar', (rows) => rows.every((r) => r.querySelector('.svc-bar-val b').textContent.includes('★') && r.querySelector('.svc-bar-val small').textContent.startsWith('N =')));
   check('T14: Balken mit Wert, Einheit und N beschriftet', svcOk);

@@ -97,6 +97,9 @@ const CATALOG = [
   { office: "Kfz-Zulassungsstelle", services: ["Fahrzeug zulassen", "Fahrzeug außer Betrieb setzen", "Wunschkennzeichen reservieren"] },
   { office: "Ordnungsamt", services: ["Bewohnerparkausweis beantragen", "Gewerbe anmelden"] },
   { office: "Ausländerbehörde", services: ["Aufenthaltstitel verlängern", "Verpflichtungserklärung abgeben"] },
+  // Ergänzt nach Nutzerfeedback. Schreibweise „Stadtkämmerei“ (nicht „Städtekämmerei“) in der Abstimmung zur Feedbackrunde bestätigt.
+  // BEISPIELDATEN: Services der Stadtkämmerei sind fiktiv.
+  { office: "Stadtkämmerei", services: ["Hundesteuer anmelden", "SEPA-Lastschriftmandat erteilen"] },
 ];
 const OFFICES = CATALOG.map((c) => c.office);
 const SERVICE_TO_OFFICE = Object.fromEntries(CATALOG.flatMap((c) => c.services.map((s) => [s, c.office])));

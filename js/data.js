@@ -54,6 +54,8 @@ const SAMPLE_SERVICE_PROFILE = {
   "Gewerbe anmelden": { bias: -0.3, weight: 5 },
   "Aufenthaltstitel verlängern": { bias: -0.8, weight: 6 },
   "Verpflichtungserklärung abgeben": { bias: -0.1, weight: 1.5 },
+  "Hundesteuer anmelden": { bias: 0.1, weight: 5 },
+  "SEPA-Lastschriftmandat erteilen": { bias: -0.4, weight: 3 },
 };
 
 function mulberry32(seed) {

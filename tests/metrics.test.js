@@ -137,3 +137,10 @@ test("CSV-Import mit Spaltenüberschrift „Feldcode. Fragetext“", () => {
 test("Beispieldaten: G01Q04 nur bei weniger als 5 Sternen (Annahme)", () => {
   assert.ok(M.SAMPLE_RECORDS.filter((r) => r.textNegative).every((r) => r.stars != null && r.stars <= 4));
 });
+
+test("Stadtkämmerei ist im Katalog und hat Beispieldaten", () => {
+  const entry = M.CATALOG.find((c) => c.office === "Stadtkämmerei");
+  assert.ok(entry && entry.services.length > 0);
+  const n = M.SAMPLE_RECORDS.filter((r) => r.office === "Stadtkämmerei" && r.complete).length;
+  assert.ok(n > 100, `nur ${n} Datensätze`);
+});
