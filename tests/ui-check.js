@@ -13,7 +13,7 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   const U = 'http://localhost:8080/';
   const wait = (ms = 150) => p.waitForTimeout(ms);
   const go = async (h) => { await p.goto(U + h); await p.reload(); await wait(200); };
-  const url = () => decodeURIComponent(p.url());
+  const url = () => decodeURIComponent(p.url().replace(/\+/g, ' '));
 
   // Ticket 1/2/3: Startseite – wichtigste Ergebnisse ohne Scrollen, eine Kachel für positive Bewertungen
   await go('#/start');
@@ -160,6 +160,29 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('R3-T02: Klick in die Zeile klappt Kommentar aus', (await p.isVisible('#' + detId)) && (await p.getAttribute(rowSel + ' .row-toggle', 'aria-expanded')) === 'true');
   await p.focus(rowSel + ' .row-toggle'); await p.keyboard.press('Enter'); await wait(80);
   check('R3-T02: Zuklappen per Tastatur', await p.isHidden('#' + detId));
+  // T03: Spaltenfilter
+  await go('#/alle-bewertungen?zeitraum=3m');
+  const n0 = await p.$$eval('tbody .resp-row', (r) => r.length);
+  await p.focus('#cf-service'); await p.selectOption('#cf-service', 'Fahrzeug zulassen'); await wait(200);
+  check('R3-T03: Service-Spaltenfilter setzt passende Dienststelle', url().includes('spalte_service=Fahrzeug zulassen') && url().includes('spalte_dienststelle=Kfz-Zulassungsstelle'));
+  check('R3-T03: Fokus bleibt im Spaltenfilter', await p.evaluate(() => document.activeElement.id === 'cf-service'));
+  const svcs = await p.$$eval('tbody .resp-row td:nth-child(3)', (c) => [...new Set(c.map((x) => x.textContent.trim()))]);
+  check('R3-T03: Tabelle nach Service gefiltert', svcs.length === 1 && svcs[0] === 'Fahrzeug zulassen', svcs.join());
+  await p.selectOption('#cf-stars', '1'); await wait(150);
+  await p.selectOption('#cf-comment', 'kritik'); await wait(150);
+  const okRows = await p.$$eval('tbody .resp-row', (rows) => rows.every((r) => r.querySelector('.stars-exact').getAttribute('aria-label').startsWith('1 von') && r.querySelector('.kind-kritik')));
+  check('R3-T03: Bewertung und Lob/Kritik filtern', okRows);
+  check('R3-T03: Aktive Spaltenfilter als Chips', (await p.$$('.filter-line .fchip')).length === 4, String((await p.$$('.filter-line .fchip')).length));
+  await p.fill('#cf-von', '2026-10-15'); await p.dispatchEvent('#cf-von', 'change'); await wait(150);
+  await p.fill('#cf-bis', '2026-10-01'); await p.dispatchEvent('#cf-bis', 'change'); await wait(150);
+  check('R3-T03: Datum: Ende vor Start wird abgewiesen', (await p.textContent('#cf-date-error')).includes('nicht vor') && !url().includes('bis='));
+  await p.fill('#cf-bis', '2026-10-20'); await p.dispatchEvent('#cf-bis', 'change'); await wait(150);
+  const dates = await p.$$eval('tbody .resp-row td:first-child', (c) => c.map((x) => x.textContent.trim()));
+  check('R3-T03: Datumsfilter wirkt', dates.every((d) => { const [dd, mm] = d.split('.'); return mm === '10' && +dd >= 15 && +dd <= 20; }), dates.join());
+  await p.click('.filter-line .btn-link'); await wait(150);
+  check('R3-T03: Alle Spaltenfilter zurücksetzen', !/spalte_|kommentar=|von=|bis=|sterne=/.test(url()) && (await p.$$eval('tbody .resp-row', (r) => r.length)) === n0, url());
+  await go('#/alle-bewertungen?dienststelle=Standesamt');
+  check('R3-T03: Spaltenfilter innerhalb der globalen Filter', (await p.isDisabled('#cf-office')) && (await p.$$eval('#cf-service option', (o) => o.length)) === 4);
   check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv

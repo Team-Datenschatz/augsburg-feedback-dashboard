@@ -537,17 +537,97 @@ function aspectCard(it, d, f, sharedMax) {
 
 /* ---------------- Ansicht: Alle Bewertungen ---------------- */
 
+/* Spaltenfilter (wirken zusätzlich zu den globalen Filtern; Zustand in der URL). */
+const TABLE_KEYS = ["sterne", "aussage", "wert", "spalte_dienststelle", "spalte_service", "kommentar", "von", "bis"];
+const COMMENT_FILTERS = { lob: "Mit Lob", kritik: "Mit Kritik", ohne: "Ohne Kommentar" };
+const STAR_OPTIONS = [["5", "5 ★"], ["4", "4 ★"], ["3", "3 ★"], ["2", "2 ★"], ["1", "1 ★"], ["4,5", "4–5 ★ (positiv)"], ["1,2", "1–2 ★ (kritisch)"]];
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const parseDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s || "") ? new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) : null);
+
+function tableScope(st) {
+  const offices = st.office !== "Alle" ? [st.office] : allowedOffices();
+  return { offices, services: (office) => allowedServices(office && office !== "Alle" ? office : st.office).filter((s) => offices.includes(SERVICE_TO_OFFICE[s])) };
+}
+
+function tableFilters(params, st) {
+  const scope = tableScope(st);
+  const office = scope.offices.length > 1 && scope.offices.includes(params.spalte_dienststelle) ? params.spalte_dienststelle : "";
+  const service = scope.services(office).includes(params.spalte_service) ? params.spalte_service : "";
+  let von = parseDay(params.von);
+  let bis = parseDay(params.bis);
+  if (von && bis && bis < von) von = bis = null; // ungültig: Ende vor Start – wird nicht angewendet
+  return { office, service, kommentar: COMMENT_FILTERS[params.kommentar] ? params.kommentar : "", von, bis };
+}
+
+function applyTableFilters(recs, t) {
+  const bisEnd = t.bis ? new Date(t.bis.getFullYear(), t.bis.getMonth(), t.bis.getDate(), 23, 59, 59) : null;
+  return recs.filter((r) => {
+    if (t.office && r.office !== t.office) return false;
+    if (t.service && r.service !== t.service) return false;
+    if (t.kommentar === "lob" && !r.textPositive) return false;
+    if (t.kommentar === "kritik" && !r.textNegative) return false;
+    if (t.kommentar === "ohne" && (r.textPositive || r.textNegative)) return false;
+    if (t.von && r.date < t.von) return false;
+    if (bisEnd && r.date > bisEnd) return false;
+    return true;
+  });
+}
+
+function tableChips(t) {
+  const chip = (label, keys, name) => `<span class="fchip">${label} <button type="button" data-action="clear-local" data-keys="${keys}" aria-label="Filter ${esc(name)} entfernen">×</button></span>`;
+  const out = [];
+  if (t.office) out.push(chip(`Dienststelle: ${esc(t.office)}`, "spalte_dienststelle,spalte_service", "Dienststelle"));
+  if (t.service) out.push(chip(`Service: ${esc(t.service)}`, "spalte_service", "Service"));
+  if (t.kommentar) out.push(chip(`Kommentar: ${COMMENT_FILTERS[t.kommentar]}`, "kommentar", "Kommentar"));
+  if (t.von || t.bis) out.push(chip(`Datum: ${t.von ? fmtDate(t.von) : "…"} – ${t.bis ? fmtDate(t.bis) : "…"}`, "von,bis", "Datum"));
+  return out;
+}
+
 function viewSingle(st) {
   const base = baseFilter(st, st.period);
   const f = ratingFilters(st.params);
-  const recs = applyRatingFilters(base, f);
-  const chips = ratingChips(f);
+  const t = tableFilters(st.params, st);
+  const recs = applyTableFilters(applyRatingFilters(base, f), t);
+  const fromChart = ratingChips(f);
+  const chips = [...fromChart, ...tableChips(t)];
   // Rückweg nur, wenn eine Diagrammauswahl aus der Bewertungsübersicht mitgebracht wurde.
-  const back = chips.length ? `<a class="back-link" href="${href("bewertungen", { sterne: st.params.sterne, aussage: f.item, wert: f.value })}">← Zurück zur Bewertungsübersicht</a>` : "";
+  const back = fromChart.length ? `<a class="back-link" href="${href("bewertungen", { sterne: st.params.sterne, aussage: f.item, wert: f.value })}">← Zurück zur Bewertungsübersicht</a>` : "";
   return `
     ${pageHead(st, "Alle Bewertungen", base.length, { back })}
-    ${chips.length ? `<div class="filter-line" role="status"><span class="filter-line-label">Gefiltert:</span> ${chips.join("")} <button type="button" class="btn-link" data-action="clear-local" data-keys="sterne,aussage,wert">Zurücksetzen</button></div>` : ""}
-    ${responsesTable(recs)}`;
+    <div class="filter-line" role="status">${
+      chips.length
+        ? `<span class="filter-line-label">Gefiltert:</span> ${chips.join("")} <button type="button" class="btn-link" data-action="clear-local" data-keys="${TABLE_KEYS.join(",")}">Alle Spaltenfilter zurücksetzen</button> <span class="muted">· ${fmtInt(recs.length)} von ${fmtInt(base.length)} Rückmeldungen</span>`
+        : `<span class="muted">Filter unter den Spaltenüberschriften wirken zusätzlich zu den Filtern oben.</span>`
+    }</div>
+    ${responsesTable(recs, colFilterRow(st, f, t))}`;
+}
+
+function colFilterRow(st, f, t) {
+  const scope = tableScope(st);
+  const sel = (id, key, label, options, value, { disabled = false } = {}) =>
+    `<select id="${id}" class="col-filter ${value ? "is-set" : ""}" data-action="col-filter" data-key="${key}" aria-label="Spaltenfilter ${label}" ${disabled ? "disabled" : ""}>${options
+      .map(([v, l]) => `<option value="${esc(v)}" ${v === value ? "selected" : ""}>${esc(l)}</option>`)
+      .join("")}</select>`;
+  const officeLocked = scope.offices.length === 1;
+  const officeOpts = officeLocked ? [["", scope.offices[0]]] : [["", "Alle"], ...scope.offices.map((o) => [o, o])];
+  const svcOpts = [["", "Alle"], ...scope.services(t.office).map((s) => [s, s])];
+  const starVal = f.stars.join(",");
+  const starOpts = [["", "Alle"], ...STAR_OPTIONS];
+  if (starVal && !STAR_OPTIONS.some(([v]) => v === starVal)) starOpts.push([starVal, f.stars.map((x) => x + " ★").join(", ")]);
+  const min = isoDay(st.period.from);
+  const max = isoDay(st.period.to);
+  return `<tr class="col-filters">
+    <td><div class="date-filter">
+      <label><span>von</span><input type="date" id="cf-von" class="col-filter ${t.von ? "is-set" : ""}" data-action="col-date" data-key="von" min="${min}" max="${max}" value="${t.von ? isoDay(t.von) : ""}" aria-label="Datum von"></label>
+      <label><span>bis</span><input type="date" id="cf-bis" class="col-filter ${t.bis ? "is-set" : ""}" data-action="col-date" data-key="bis" min="${min}" max="${max}" value="${t.bis ? isoDay(t.bis) : ""}" aria-label="Datum bis"></label>
+      <span class="date-error error-text" id="cf-date-error" role="alert"></span>
+    </div></td>
+    <td>${sel("cf-office", "spalte_dienststelle", "Dienststelle", officeOpts, t.office, { disabled: officeLocked })}</td>
+    <td>${sel("cf-service", "spalte_service", "Service", svcOpts, t.service)}</td>
+    <td>${sel("cf-stars", "sterne", "Bewertung", starOpts, starVal)}</td>
+    <td></td>
+    <td>${sel("cf-comment", "kommentar", "Kommentar", [["", "Alle"], ...Object.entries(COMMENT_FILTERS)], t.kommentar)}</td>
+  </tr>`;
 }
 
 /* Lob/Kritik-Kennzeichnung: Farbe + Symbol + Wort (nicht nur über Farbe unterscheidbar). */
@@ -560,7 +640,7 @@ function kindTag(key) {
   return `<span class="kind-tag kind-${key}"><span aria-hidden="true">${k.symbol}</span> ${k.label}</span>`;
 }
 
-function responsesTable(recs) {
+function responsesTable(recs, filterRow = "") {
   const sorted = [...recs].sort((a, b) => b.date - a.date);
   const shown = sorted.slice(0, ui.tablePage * PAGE_SIZE);
   const rows = shown
@@ -596,7 +676,7 @@ function responsesTable(recs) {
     <h3 class="card-title">${fmtInt(recs.length)} Rückmeldungen</h3>
     <div class="table-wrap">
       <table class="resp-table">
-        <thead><tr><th scope="col">Datum</th><th scope="col">Dienststelle</th><th scope="col">Service</th><th scope="col">Bewertung</th><th scope="col">Zustimmung ${info("Anzahl der Aussagen mit „stimme eher zu“ oder „stimme voll und ganz zu“ von allen beantworteten Aussagen.", "Erläuterung zur Spalte Zustimmung")}</th><th scope="col">Kommentar ${info("Vorschau des Kommentars. Zeile anklicken, um den vollständigen Text und die Detailbewertungen zu sehen. <b>+ Lob</b>: Antwort auf „Was hat Ihnen besonders gut gefallen?“, <b>− Kritik</b>: Antwort auf „Was war besonders schlecht?“.", "Erläuterung zur Spalte Kommentar")}</th></tr></thead>
+        <thead><tr><th scope="col">Datum</th><th scope="col">Dienststelle</th><th scope="col">Service</th><th scope="col">Bewertung</th><th scope="col">Zustimmung ${info("Anzahl der Aussagen mit „stimme eher zu“ oder „stimme voll und ganz zu“ von allen beantworteten Aussagen.", "Erläuterung zur Spalte Zustimmung")}</th><th scope="col">Kommentar ${info("Vorschau des Kommentars. Zeile anklicken, um den vollständigen Text und die Detailbewertungen zu sehen. <b>+ Lob</b>: Antwort auf „Was hat Ihnen besonders gut gefallen?“, <b>− Kritik</b>: Antwort auf „Was war besonders schlecht?“.", "Erläuterung zur Spalte Kommentar")}</th></tr>${filterRow}</thead>
         <tbody>${rows || `<tr><td colspan="6" class="empty">Keine Rückmeldungen für diese Auswahl.</td></tr>`}</tbody>
       </table>
     </div>
@@ -975,9 +1055,13 @@ function handleImport(file) {
 
 function bind() {
   window.addEventListener("hashchange", () => {
+    const prevView = lastView;
+    const focusId = document.activeElement && document.activeElement.id;
     closeModal();
     render();
-    window.scrollTo({ top: 0 });
+    // Filterwechsel auf derselben Seite: Position und Fokus behalten.
+    if (lastView !== prevView) window.scrollTo({ top: 0 });
+    else if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus({ preventScroll: true });
   });
 
   $("#filter-period").addEventListener("change", (e) => updateParams({ zeitraum: e.target.value }));
@@ -1070,6 +1154,25 @@ function bind() {
     const el = e.target;
     if (el.id === "csv-input" && el.files[0]) return handleImport(el.files[0]);
     if (el.dataset.action === "svc-sort") updateParams({ sortierung: el.value });
+    if (el.dataset.action === "col-filter") {
+      const changes = { [el.dataset.key]: el.value };
+      // Verknüpfung wie bei den globalen Filtern: Service bestimmt die Dienststelle.
+      if (el.dataset.key === "spalte_service" && el.value && !$("#cf-office").disabled) changes.spalte_dienststelle = SERVICE_TO_OFFICE[el.value];
+      if (el.dataset.key === "spalte_dienststelle") changes.spalte_service = "";
+      updateParams(changes);
+    }
+    if (el.dataset.action === "col-date") {
+      const von = $("#cf-von").value;
+      const bis = $("#cf-bis").value;
+      const err = $("#cf-date-error");
+      if (von && bis && bis < von) {
+        err.textContent = "Das Enddatum darf nicht vor dem Startdatum liegen.";
+        el.setAttribute("aria-invalid", "true");
+        return;
+      }
+      err.textContent = "";
+      updateParams({ von, bis });
+    }
   });
 
   document.addEventListener("input", (e) => {
