@@ -82,10 +82,10 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('T10: Aktive Filter als Chips sichtbar', (await p.$$('.filter-line .fchip')).length === 2);
   const btnText = await p.textContent('.page-actions .btn');
   await p.click('.page-actions .btn'); await wait();
-  check('T9: Zugang führt zu Einzelbewertungen mit Filtern', url().includes('#/einzelbewertungen') && url().includes('sterne=5') && url().includes('wert=5'), url());
+  check('T9: Zugang führt zu „Alle Bewertungen“ mit Filtern', url().includes('#/alle-bewertungen') && url().includes('sterne=5') && url().includes('wert=5'), url());
   const rowStars = await p.$$eval('tbody .stars-exact', (s) => s.map((x) => x.getAttribute('aria-label')));
   check('T9: Liste entspricht den Filtern', rowStars.length > 0 && rowStars.every((l) => l.startsWith('5 von')));
-  check('T9: Anzahl im Zugang stimmt mit Liste überein', btnText.includes(`(${(await p.textContent('.card .card-title')).split(' ')[0]})`), btnText);
+  check('T9: Anzahl im Zugang stimmt mit Liste überein', btnText.includes(` ${(await p.textContent('.card .card-title')).split(' ')[0]} `), btnText);
   await p.click('.back-link'); await wait();
   check('T9: Rückweg behält Filter', url().includes('#/bewertungen') && url().includes('sterne=5') && url().includes('wert=5'));
   await p.click('.filter-line .btn-link'); await wait();
@@ -143,6 +143,13 @@ const check = (name, ok, info = '') => results.push(`${ok ? 'PASS' : 'FAIL'} ${n
   check('T14: Gemeinsame Skala 0–5 (Länge = Wert/5)', widths.every((x) => Math.abs(x.w - x.v / 5) < 0.02));
   await p.click('.svc-bar'); await wait();
   check('Service-Balken öffnet Bewertungsübersicht des Services', url().includes('#/bewertungen') && url().includes('service='));
+
+  // Runde 3 – T01: eigener Menüpunkt
+  await go('#/start?dienststelle=Standesamt');
+  await p.click('.nav-item[data-view="alle-bewertungen"]'); await wait();
+  check('R3-T01: Menüpunkt „Alle Bewertungen“ mit eigener Route', url().includes('#/alle-bewertungen') && (await p.textContent('.page-title')).trim() === 'Alle Bewertungen');
+  check('R3-T01: Globale Filter gelten dort', url().includes('dienststelle=Standesamt') && (await p.$$eval('tbody tr', (r) => r.length)) > 0);
+  check('R3-T11: Menü und Titel „Services vergleichen“', (await p.textContent('.nav-item[data-view="services"] span')).trim() === 'Services vergleichen');
 
   // Logo, Demo-Rolle, Tastatur, Responsiv
   await go('#/services');

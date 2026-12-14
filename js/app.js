@@ -5,7 +5,7 @@
      Filter bleiben beim Wechsel erhalten, der Zurück-Button funktioniert.
    - Globale Filter (Zeitraum, Dienststelle, Service) gelten überall.
    - In der Bewertungsübersicht filtert ein Klick auf Balken/Säulen
-     (lokaler Filter, wird zu den Einzelbewertungen mitgenommen).
+     (lokaler Filter, wird zu „Alle Bewertungen“ mitgenommen).
    - Längere Erklärungen stecken in einheitlichen Info-Elementen (i).
    - Die Demo-Rolle simuliert Zugriffsrechte, getrennt von Ansichtsfiltern.
    ===================================================================== */
@@ -17,14 +17,14 @@ const LABEL_SERVICE_VERGLEICH = "Services vergleichen";
 const VIEWS = {
   start: "Übersicht",
   bewertungen: "Bewertungsübersicht",
-  einzelbewertungen: "Einzelbewertungen",
+  "alle-bewertungen": "Alle Bewertungen",
   textfeedback: "Textfeedback",
   services: LABEL_SERVICE_VERGLEICH,
   daten: "Daten & Methodik",
 };
 /* Menübeschriftungen = Seitentitel; weiches Trennzeichen nur für die schmale Mobilnavigation. */
 const NAV_LABELS = { ...VIEWS, bewertungen: "Bewertungs\u00ADübersicht" };
-const VIEW_ALIASES = { rueckmeldungen: "einzelbewertungen" };
+const VIEW_ALIASES = { rueckmeldungen: "alle-bewertungen", einzelbewertungen: "alle-bewertungen" };
 const GLOBAL_KEYS = ["zeitraum", "dienststelle", "service"];
 const ROLE_KEY = "afd.demoRolle.v1";
 const PAGE_SIZE = 25;
@@ -479,7 +479,7 @@ function viewRatings(st) {
 
   return `
     ${pageHead(st, "Bewertungsübersicht", base.length, {
-      actions: `<a class="btn" href="${href("einzelbewertungen", listParams)}">Einzelbewertungen anzeigen (${fmtInt(recs.length)}) →</a>`,
+      actions: `<a class="btn" href="${href("alle-bewertungen", listParams)}">Diese ${fmtInt(recs.length)} Bewertungen anzeigen →</a>`,
     })}
     <div class="filter-line" role="status">
       ${
@@ -535,16 +535,17 @@ function aspectCard(it, d, f, sharedMax) {
   </article>`;
 }
 
-/* ---------------- Ansicht: Einzelbewertungen ---------------- */
+/* ---------------- Ansicht: Alle Bewertungen ---------------- */
 
 function viewSingle(st) {
   const base = baseFilter(st, st.period);
   const f = ratingFilters(st.params);
   const recs = applyRatingFilters(base, f);
   const chips = ratingChips(f);
-  const back = `<a class="back-link" href="${href("bewertungen", { sterne: st.params.sterne, aussage: f.item, wert: f.value })}">← Zurück zur Bewertungsübersicht</a>`;
+  // Rückweg nur, wenn eine Diagrammauswahl aus der Bewertungsübersicht mitgebracht wurde.
+  const back = chips.length ? `<a class="back-link" href="${href("bewertungen", { sterne: st.params.sterne, aussage: f.item, wert: f.value })}">← Zurück zur Bewertungsübersicht</a>` : "";
   return `
-    ${pageHead(st, "Einzelbewertungen", base.length, { back })}
+    ${pageHead(st, "Alle Bewertungen", base.length, { back })}
     ${chips.length ? `<div class="filter-line" role="status"><span class="filter-line-label">Gefiltert:</span> ${chips.join("")} <button type="button" class="btn-link" data-action="clear-local" data-keys="sterne,aussage,wert">Zurücksetzen</button></div>` : ""}
     ${responsesTable(recs)}`;
 }
@@ -875,7 +876,7 @@ function render() {
   lastView = st.view;
   infoSeq = 0;
   renderFilters(st);
-  const navView = st.view === "einzelbewertungen" ? "bewertungen" : st.view;
+  const navView = st.view;
   $$(".nav-item").forEach((a) => {
     const active = a.dataset.view === navView;
     a.classList.toggle("is-active", active);
@@ -886,7 +887,7 @@ function render() {
   });
   $(".brand a").href = href("start");
   $(".mobile-logo-link").href = href("start");
-  const views = { start: viewStart, bewertungen: viewRatings, einzelbewertungen: viewSingle, textfeedback: viewTexts, services: viewServices, daten: viewData };
+  const views = { start: viewStart, bewertungen: viewRatings, "alle-bewertungen": viewSingle, textfeedback: viewTexts, services: viewServices, daten: viewData };
   const root = $("#view-root");
   try {
     root.innerHTML = views[st.view](st);

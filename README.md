@@ -9,7 +9,7 @@ Das Dashboard beantwortet auf der Startseite drei Fragen: **Was läuft gut? Wo g
 | Bereich | Inhalt |
 | --- | --- |
 | Übersicht | Feste Standardansicht: Gesamtzufriedenheit mit Sterneverteilung, positive Bewertungen, „Anliegen erledigt“, Verlauf; darunter „Das läuft gut“, „Verbesserungspotenzial“, „Handlungsbedarf“ |
-| Bewertungsübersicht | Sterne und fünf Detailbewertungen als Säulen. Ein Klick auf Balken oder Säule filtert. Von hier gelangt man zu den Einzelbewertungen (eigene Seite). |
+| Bewertungsübersicht | Sterne und fünf Detailbewertungen als Säulen. Ein Klick auf Balken oder Säule filtert. Von hier gelangt man mit der Auswahl zu „Alle Bewertungen“. |
 | Textfeedback | Lob und Kritik nebeneinander mit gemeinsamer Filterleiste (Sterne, Suche) |
 | Services | Ø Sterne je Service als Balken (Skala 0–5), gegliedert nach Dienststellen |
 | Daten & Methodik | Datenquelle, Definitionen, Zuordnungen, CSV-Import und -Export |
